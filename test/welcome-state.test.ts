@@ -37,6 +37,21 @@ describe('welcomeState', () => {
 		expect(store.showWelcome.value).toBe(false);
 	});
 
+	it('hides welcome screen for the current session only on dismissWelcomeOnce', () => {
+		const storage = createMemoryStorage();
+		const store = createWelcomeStore(storage);
+
+		store.dismissWelcomeOnce();
+
+		expect(storage.getItem(WELCOME_STORAGE_KEY)).toBeNull();
+		expect(store.hasSeenWelcome.value).toBe(true);
+		expect(store.showWelcome.value).toBe(false);
+
+		const nextSessionStore = createWelcomeStore(storage);
+		expect(nextSessionStore.hasSeenWelcome.value).toBe(false);
+		expect(nextSessionStore.showWelcome.value).toBe(true);
+	});
+
 	it('persists the flag and hides welcome screen on completeWelcome', () => {
 		const storage = createMemoryStorage();
 		const store = createWelcomeStore(storage);

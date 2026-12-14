@@ -39,7 +39,7 @@ const {
 	closeSidebar,
 } = useSidebarShellState();
 useThemeState();
-const { showWelcome, completeWelcome } = useWelcomeState();
+const { showWelcome, dismissWelcomeOnce, completeWelcome } = useWelcomeState();
 const {
 	isOpen: easySetupOpen,
 	openEasySetup,
@@ -148,7 +148,8 @@ onMounted(() => {
 		:app-name="APP_META.name"
 		:logo-src="APP_META.logoSrc"
 		:logo-alt="APP_META.logoAlt"
-		@get-started="completeWelcome"
+		@hide-once="dismissWelcomeOnce"
+		@hide-forever="completeWelcome"
 	/>
 	<UiAppShell v-else :persistent-sidebar="persistentSidebar">
 		<template #sidebar>

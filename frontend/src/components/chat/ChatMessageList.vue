@@ -132,16 +132,17 @@ watch(
 				/>
 			</template>
 		</div>
-		<UiButton
-			v-if="showScrollBottom && messages.length > 0"
-			variant="secondary"
-			size="xs"
-			icon="arrow-down"
-			label="Latest"
-			tooltip="Jump to bottom"
-			class="jump-bottom-btn"
-			@click="void scrollToBottom()"
-		/>
+		<div v-if="showScrollBottom && messages.length > 0" class="jump-bottom-wrap">
+			<UiButton
+				variant="secondary"
+				size="xs"
+				icon="arrow-down"
+				label="Latest"
+				tooltip="Jump to bottom"
+				class="jump-bottom-btn"
+				@click="void scrollToBottom()"
+			/>
+		</div>
 	</div>
 </template>
 
@@ -201,10 +202,14 @@ watch(
 	max-width: 34rem;
 }
 
-.jump-bottom-btn {
+.jump-bottom-wrap {
 	position: absolute;
 	right: 1rem;
 	bottom: 0.75rem;
+	z-index: 2;
+}
+
+.jump-bottom-btn {
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
 }
 </style>
