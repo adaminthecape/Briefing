@@ -89,7 +89,8 @@ function isWideChatViewport(): boolean {
 
 const threads = ref<ChatThreadMeta[]>([]);
 const activeThreadId = ref<string | null>(null);
-const threadsOpen = ref(props.defaultThreadsOpen && isWideChatViewport());
+const isWideViewport = ref(isWideChatViewport());
+const threadsOpen = ref(props.defaultThreadsOpen && isWideViewport.value);
 const showEasySetup = ref(false);
 const showSystemPromptModal = ref(false);
 const systemPromptDraft = ref('');
@@ -103,6 +104,11 @@ const activeThread = computed(
 const hasConfiguredModel = computed(
 	() => Boolean(appState.state.selectedIntegrationId && appState.state.selectedModel.trim()),
 );
+
+const headerSubtitle = computed(() => {
+	const model = appState.state.selectedModel.trim();
+	return model ? model : props.subtitle;
+});
 
 const headerActions = computed<PageHeaderAction[]>(() => {
 	if (!props.showThreadList) {
@@ -278,17 +284,29 @@ async function handleCreateThread(): Promise<void> {
 	const index = await threadStore.createThread();
 	threads.value = index.threads;
 	activeThreadId.value = index.activeThreadId;
+	if (!isWideViewport.value) {
+		threadsOpen.value = false;
+	}
 	await chat.load();
 }
 
 async function handleSelectThread(id: string): Promise<void> {
-	if (chat.sending.value || id === activeThreadId.value || !props.showThreadList) {
+	if (chat.sending.value || !props.showThreadList) {
+		return;
+	}
+	if (id === activeThreadId.value) {
+		if (!isWideViewport.value) {
+			threadsOpen.value = false;
+		}
 		return;
 	}
 	const threadStore = await getThreadStore();
 	const index = await threadStore.selectThread(id);
 	threads.value = index.threads;
 	activeThreadId.value = index.activeThreadId;
+	if (!isWideViewport.value) {
+		threadsOpen.value = false;
+	}
 	await chat.load();
 }
 
@@ -348,6 +366,7 @@ onMounted(() => {
 	if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
 		wideMediaQuery = window.matchMedia(WIDE_CHAT_QUERY);
 		onWideMediaChange = (event: MediaQueryListEvent) => {
+			isWideViewport.value = event.matches;
 			threadsOpen.value = event.matches ? props.defaultThreadsOpen : false;
 		};
 		wideMediaQuery.addEventListener('change', onWideMediaChange);
@@ -367,7 +386,7 @@ onUnmounted(() => {
 			v-if="showHeader"
 			icon="ai"
 			:title="title"
-			:subtitle="subtitle"
+			:subtitle="headerSubtitle"
 			:actions="headerActions"
 		/>
 
@@ -386,16 +405,32 @@ onUnmounted(() => {
 		</UiBanner>
 
 		<div class="chat-workspace-body">
-			<ChatThreadList
-				v-if="showThreadList && threadsOpen"
-				:threads="threads"
-				:active-thread-id="activeThreadId"
-				:disabled="chat.sending.value"
-				@create="() => void handleCreateThread()"
-				@select="(id) => void handleSelectThread(id)"
-				@rename="(id, title) => void handleRenameThread(id, title)"
-				@delete="(id) => void handleDeleteThread(id)"
-			/>
+			<Transition name="threads-backdrop-fade">
+				<div
+					v-if="showThreadList && threadsOpen && !isWideViewport"
+					class="threads-drawer-backdrop"
+					aria-hidden="true"
+					@click="threadsOpen = false"
+				/>
+			</Transition>
+			<Transition :name="isWideViewport ? 'threads-slide' : 'threads-drawer'">
+				<div
+					v-if="showThreadList && threadsOpen"
+					class="threads-drawer"
+				>
+					<ChatThreadList
+						:threads="threads"
+						:active-thread-id="activeThreadId"
+						:disabled="chat.sending.value"
+						:show-close="!isWideViewport"
+						@create="() => void handleCreateThread()"
+						@select="(id) => void handleSelectThread(id)"
+						@rename="(id, title) => void handleRenameThread(id, title)"
+						@delete="(id) => void handleDeleteThread(id)"
+						@close="threadsOpen = false"
+					/>
+				</div>
+			</Transition>
 
 			<div class="chat-container">
 				<ChatPanel
@@ -409,6 +444,8 @@ onUnmounted(() => {
 					:can-regenerate="canRegenerate && chat.canRegenerate.value"
 					:show-copy="showCopy"
 					:show-speak="showSpeak"
+					:show-system-prompt="showSystemPrompt && showThreadList"
+					:has-system-prompt="Boolean(activeThread?.systemPrompt)"
 					:show-header="true"
 					:title="showThreadList ? (activeThread?.title ?? panelTitle) : panelTitle"
 					:model-label="showModelBadge && !showModelPicker ? (appState.state.selectedModel || null) : null"
@@ -420,6 +457,7 @@ onUnmounted(() => {
 					@send="(text) => void chat.send(text)"
 					@stop="chat.stop()"
 					@retry="() => void chat.retry()"
+					@open-system-prompt="openSystemPromptModal"
 					@edit-message="(id, text) => void chat.editAndResend(id, text)"
 					@regenerate-from="(id) => void chat.regenerateFrom(id)"
 					@clear="() => void chat.clear()"
@@ -443,18 +481,6 @@ onUnmounted(() => {
 								@open-easy-setup="showEasySetup = true"
 							/>
 						</div>
-					</template>
-
-					<template v-if="showSystemPrompt && showThreadList" #header-actions>
-						<UiButton
-							:variant="activeThread?.systemPrompt ? 'secondary' : 'ghost'"
-							size="xs"
-							icon="cog"
-							:label="activeThread?.systemPrompt ? 'System Prompt (On)' : 'System Prompt'"
-							:disabled="chat.sending.value || chat.loading.value"
-							tooltip="Set a custom system prompt for this conversation"
-							@click="openSystemPromptModal"
-						/>
 					</template>
 				</ChatPanel>
 			</div>
@@ -547,9 +573,64 @@ onUnmounted(() => {
 	gap: var(--space-sm);
 }
 
+.threads-drawer {
+	display: flex;
+	min-height: 0;
+}
+
+.threads-drawer-backdrop {
+	display: none;
+}
+
+.threads-backdrop-fade-enter-active,
+.threads-backdrop-fade-leave-active {
+	transition: opacity 0.22s ease;
+}
+
+.threads-backdrop-fade-enter-from,
+.threads-backdrop-fade-leave-to {
+	opacity: 0;
+}
+
+.threads-drawer-enter-active,
+.threads-drawer-leave-active {
+	transition: transform 0.22s ease;
+}
+
+.threads-drawer-enter-from,
+.threads-drawer-leave-to {
+	transform: translateX(100%);
+}
+
+.threads-slide-enter-active,
+.threads-slide-leave-active {
+	transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.threads-slide-enter-from,
+.threads-slide-leave-to {
+	opacity: 0;
+	transform: translateX(-0.75rem);
+}
+
 @media (max-width: 768px) {
 	.chat-workspace-body {
 		flex-direction: column;
+	}
+
+	.threads-drawer-backdrop {
+		display: block;
+		position: fixed;
+		inset: 0;
+		z-index: 59;
+		background: rgba(0, 0, 0, 0.45);
+	}
+
+	.threads-drawer {
+		position: fixed;
+		inset-block: 0;
+		right: 0;
+		z-index: 60;
 	}
 
 	.inline-model-picker {

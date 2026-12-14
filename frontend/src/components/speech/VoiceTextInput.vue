@@ -15,6 +15,7 @@ const props = withDefaults(
 		error?: string | null;
 		id?: string;
 		ariaLabel?: string;
+		hideVoiceButton?: boolean;
 	}>(),
 	{
 		voice: false,
@@ -25,6 +26,7 @@ const props = withDefaults(
 		error: null,
 		id: undefined,
 		ariaLabel: undefined,
+		hideVoiceButton: false,
 	},
 );
 
@@ -44,7 +46,7 @@ const {
 	cancelRecording,
 } = useSttState();
 
-const showVoiceButton = computed(() => props.voice && sttState.speechEnabled);
+const showVoiceButton = computed(() => props.voice && sttState.speechEnabled && !props.hideVoiceButton);
 const isRecording = computed(() => isRecordingHere.value && sttState.phase === 'recording');
 const isTranscribing = computed(() => isRecordingHere.value && sttState.phase === 'transcribing');
 const isBusyElsewhere = computed(() => !isRecordingHere.value && sttState.phase !== 'idle');
@@ -136,7 +138,7 @@ onUnmounted(() => {
 				:disabled="disabled"
 				:aria-label="ariaLabel"
 				class="voice-textarea"
-				:class="{ 'has-voice-btn': showVoiceButton }"
+				:class="{ 'has-voice-btn': showVoiceButton || Boolean($slots.action) }"
 				@input="onInput"
 				@keydown="emit('keydown', $event)"
 			/>
@@ -153,6 +155,9 @@ onUnmounted(() => {
 					:tooltip="micButtonLabel"
 					@click="handleToggleRecord"
 				/>
+			</div>
+			<div v-else-if="$slots.action" class="mic-btn-wrap">
+				<slot name="action" />
 			</div>
 		</div>
 	</div>

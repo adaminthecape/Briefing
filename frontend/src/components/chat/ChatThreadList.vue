@@ -9,9 +9,11 @@ const props = withDefaults(
 		threads: readonly ChatThreadMeta[];
 		activeThreadId: string | null;
 		disabled?: boolean;
+		showClose?: boolean;
 	}>(),
 	{
 		disabled: false,
+		showClose: false,
 	},
 );
 
@@ -20,6 +22,7 @@ const emit = defineEmits<{
 	select: [id: string];
 	rename: [id: string, title: string];
 	delete: [id: string];
+	close: [];
 }>();
 
 const editingId = ref<string | null>(null);
@@ -48,15 +51,25 @@ function submitRename(id: string): void {
 	<aside class="chat-thread-list" aria-label="Conversations">
 		<div class="thread-list-header">
 			<span class="thread-list-title">Conversations</span>
-			<UiButton
-				variant="primary"
-				size="xs"
-				icon="plus"
-				label="New"
-				:disabled="disabled"
-				tooltip="Start a new conversation"
-				@click="emit('create')"
-			/>
+			<div class="thread-header-actions">
+				<UiButton
+					variant="primary"
+					size="xs"
+					icon="plus"
+					label="New"
+					:disabled="disabled"
+					tooltip="Start a new conversation"
+					@click="emit('create')"
+				/>
+				<UiButton
+					v-if="showClose"
+					variant="ghost"
+					size="xs"
+					icon="close"
+					aria-label="Close conversations"
+					@click="emit('close')"
+				/>
+			</div>
 		</div>
 		<div class="thread-items" role="list">
 			<div
@@ -144,6 +157,12 @@ function submitRename(id: string): void {
 	color: var(--text-h);
 }
 
+.thread-header-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--space-xs);
+}
+
 .thread-items {
 	display: flex;
 	flex-direction: column;
@@ -197,8 +216,10 @@ function submitRename(id: string): void {
 
 @media (max-width: 768px) {
 	.chat-thread-list {
-		width: 100%;
-		max-height: 11rem;
+		width: min(18rem, 85vw);
+		height: 100%;
+		border-radius: var(--radius-md) 0 0 var(--radius-md);
+		box-shadow: var(--shadow);
 	}
 }
 </style>

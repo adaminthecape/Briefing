@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import VoiceTextInput from '@/components/speech/VoiceTextInput.vue';
 import UiButton from '@/components/ui/UiButton.vue';
+import { useSttState } from '@/state/sttState.js';
 
 const props = withDefaults(
 	defineProps<{
@@ -13,7 +14,7 @@ const props = withDefaults(
 	{
 		disabled: false,
 		sending: false,
-		placeholder: 'Ask the assistant or request a change...',
+		placeholder: 'Ask anything...',
 		voice: false,
 	},
 );
@@ -23,8 +24,13 @@ const emit = defineEmits<{
 	stop: [];
 }>();
 
+const { state: sttState } = useSttState();
 const draft = ref('');
-const canSend = computed(() => !props.disabled && !props.sending && draft.value.trim().length > 0);
+const hasText = computed(() => draft.value.trim().length > 0);
+const canSend = computed(() => !props.disabled && !props.sending && hasText.value);
+const showInlineSend = computed(
+	() => props.sending || hasText.value || !props.voice || !sttState.speechEnabled,
+);
 
 function handleSubmit(): void {
 	if (!canSend.value) {
@@ -53,35 +59,39 @@ function handleKeydown(event: KeyboardEvent): void {
 		<VoiceTextInput
 			v-model="draft"
 			class="composer-input-wrap"
-			:rows="2"
+			:rows="1"
 			:placeholder="sending ? 'Generating response... (you can keep typing)' : placeholder"
 			:disabled="disabled"
 			:voice="voice"
+			:hide-voice-button="showInlineSend"
 			aria-label="Chat message"
 			@keydown="handleKeydown"
-		/>
-		<UiButton
-			v-if="sending"
-			type="button"
-			variant="danger"
-			size="sm"
-			icon="stop"
-			label="Stop"
-			tooltip="Stop generating (Esc)"
-			class="composer-action"
-			@click="emit('stop')"
-		/>
-		<UiButton
-			v-else
-			type="submit"
-			variant="primary"
-			size="sm"
-			icon="send"
-			label="Send"
-			:disabled="!canSend"
-			tooltip="Send message (Enter)"
-			class="composer-action"
-		/>
+		>
+			<template v-if="showInlineSend" #action>
+				<UiButton
+					v-if="sending"
+					type="button"
+					variant="danger"
+					size="xs"
+					icon="stop"
+					aria-label="Stop generating"
+					tooltip="Stop generating (Esc)"
+					class="composer-inline-btn"
+					@click="emit('stop')"
+				/>
+				<UiButton
+					v-else
+					type="submit"
+					variant="primary"
+					size="xs"
+					icon="arrow-up"
+					aria-label="Send message"
+					tooltip="Send message (Enter)"
+					:disabled="!canSend"
+					class="composer-inline-btn"
+				/>
+			</template>
+		</VoiceTextInput>
 	</form>
 </template>
 
@@ -89,7 +99,7 @@ function handleKeydown(event: KeyboardEvent): void {
 .chat-composer {
 	display: flex;
 	align-items: flex-end;
-	gap: var(--space-sm);
+	width: 100%;
 }
 
 .composer-input-wrap {
@@ -98,11 +108,24 @@ function handleKeydown(event: KeyboardEvent): void {
 }
 
 .composer-input-wrap :deep(.voice-textarea) {
-	min-height: 2.6rem;
-	max-height: 140px;
+	min-height: 2.5rem;
+	max-height: 120px;
+	padding-top: 0.55rem;
+	padding-bottom: 0.55rem;
+	padding-right: 2.75rem;
+	resize: none;
 }
 
-.composer-action {
-	flex-shrink: 0;
+.composer-input-wrap :deep(.mic-btn-wrap) {
+	right: 0.45rem;
+	bottom: 0.375rem;
+}
+
+.composer-inline-btn {
+	width: 1.75rem;
+	height: 1.75rem;
+	padding: 0;
+	border-radius: var(--radius-pill);
+	justify-content: center;
 }
 </style>

@@ -462,6 +462,19 @@ onUnmounted(() => {
 	animation: blink 0.9s steps(2, start) infinite;
 }
 
+.message-model {
+	max-width: 14rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+	.message-model {
+		display: none;
+	}
+}
+
 @keyframes pulse {
 	0%, 80%, 100% {
 		opacity: 0.3;

@@ -21,4 +21,10 @@ import AiChatWorkspace from '@/components/chat/AiChatWorkspace.vue';
 	overflow: hidden;
 	box-sizing: border-box;
 }
+
+@media (max-width: 640px) {
+	.chat-view {
+		padding: 0 var(--space-sm) var(--space-sm);
+	}
+}
 </style>

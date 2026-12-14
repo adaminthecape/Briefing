@@ -1,14 +1,15 @@
 <script setup lang="ts">
-import type { DeepReadonly } from 'vue';
-import DeleteButton from '@/components/common/DeleteButton.vue';
+import { computed, ref, type DeepReadonly } from 'vue';
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import ChatComposer from '@/components/chat/ChatComposer.vue';
 import ChatMessageList from '@/components/chat/ChatMessageList.vue';
+import UiActionMenu, { type ActionMenuItem } from '@/components/ui/UiActionMenu.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import type { ChatMessageItem } from '@/state/chatState.js';
 
-withDefaults(
+const props = withDefaults(
 	defineProps<{
 		messages: readonly DeepReadonly<ChatMessageItem>[];
 		loading?: boolean;
@@ -24,6 +25,8 @@ withDefaults(
 		fillHeight?: boolean;
 		showToolsToggle?: boolean;
 		toolsEnabled?: boolean;
+		showSystemPrompt?: boolean;
+		hasSystemPrompt?: boolean;
 		canRetry?: boolean;
 		canEdit?: boolean;
 		canRegenerate?: boolean;
@@ -45,6 +48,8 @@ withDefaults(
 		fillHeight: false,
 		showToolsToggle: false,
 		toolsEnabled: false,
+		showSystemPrompt: false,
+		hasSystemPrompt: false,
 		canRetry: false,
 		canEdit: false,
 		canRegenerate: false,
@@ -59,10 +64,54 @@ const emit = defineEmits<{
 	stop: [];
 	retry: [];
 	clear: [];
+	openSystemPrompt: [];
 	editMessage: [id: string, text: string];
 	regenerateFrom: [id: string];
 	'update:toolsEnabled': [enabled: boolean];
 }>();
+
+const clearConfirmOpen = ref(false);
+
+const overflowActions = computed<ActionMenuItem[]>(() => {
+	const busy = props.sending || props.clearing || props.loading;
+	const items: ActionMenuItem[] = [];
+	if (props.showSystemPrompt) {
+		items.push({
+			id: 'system-prompt',
+			label: props.hasSystemPrompt ? 'System Prompt (On)' : 'System Prompt',
+			icon: 'cog',
+			disabled: busy,
+			onClick: () => emit('openSystemPrompt'),
+		});
+	}
+	if (props.canRetry && props.messages.length > 0) {
+		items.push({
+			id: 'retry',
+			label: 'Retry Last Message',
+			icon: 'reset',
+			disabled: busy,
+			onClick: () => emit('retry'),
+		});
+	}
+	if (props.messages.length > 0) {
+		items.push({
+			id: 'clear',
+			label: props.clearing ? 'Clearing...' : 'Clear Chat',
+			icon: 'trash',
+			variant: 'danger',
+			disabled: busy,
+			onClick: () => {
+				clearConfirmOpen.value = true;
+			},
+		});
+	}
+	return items;
+});
+
+function handleConfirmClear(): void {
+	clearConfirmOpen.value = false;
+	emit('clear');
+}
 </script>
 
 <template>
@@ -87,27 +136,14 @@ const emit = defineEmits<{
 					tooltip="Allow assistant to modify this task with tools (turn off for plain Q&A)"
 					@click="emit('update:toolsEnabled', !toolsEnabled)"
 				/>
-				<UiButton
-					v-if="canRetry && messages.length > 0"
+				<UiActionMenu
+					v-if="overflowActions.length > 0"
+					:actions="overflowActions"
+					label=""
+					icon="bars"
 					variant="ghost"
 					size="xs"
-					icon="reset"
-					label="Retry"
-					:disabled="sending || clearing || loading"
-					tooltip="Retry latest message"
-					@click="emit('retry')"
-				/>
-				<DeleteButton
-					v-if="messages.length > 0"
-					size="xs"
-					:label="clearing ? 'Clearing...' : 'Clear'"
-					:loading="clearing"
-					:disabled="sending || clearing || loading"
-					tooltip="Clear chat history"
-					confirm-title="Clear Chat History"
-					confirm-message="Are you sure you want to clear the chat history? This action cannot be undone."
-					confirm-label="Clear"
-					@confirm="emit('clear')"
+					aria-label="Conversation actions"
 				/>
 			</div>
 		</div>
@@ -138,6 +174,17 @@ const emit = defineEmits<{
 			@send="emit('send', $event)"
 			@stop="emit('stop')"
 		/>
+
+		<ConfirmDialog
+			:open="clearConfirmOpen"
+			title="Clear Chat History"
+			message="Are you sure you want to clear the chat history? This action cannot be undone."
+			confirm-label="Clear"
+			destructive
+			:loading="clearing"
+			@confirm="handleConfirmClear"
+			@cancel="clearConfirmOpen = false"
+		/>
 	</div>
 </template>
 
@@ -155,7 +202,6 @@ const emit = defineEmits<{
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.5rem;
-	flex-wrap: wrap;
 }
 
 .chat-panel-title-wrap {
@@ -163,23 +209,30 @@ const emit = defineEmits<{
 	align-items: center;
 	gap: var(--space-xs);
 	min-width: 0;
-	flex-wrap: wrap;
+	flex: 1;
 }
 
 .chat-panel-title {
 	font-size: 0.85rem;
 	font-weight: 600;
 	color: var(--text-h);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .chat-model-badge {
 	font-family: var(--mono);
+	max-width: 12rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .chat-panel-actions {
 	display: flex;
 	align-items: center;
 	gap: var(--space-xs);
-	flex-wrap: wrap;
+	flex-shrink: 0;
 }
 </style>
