@@ -9,11 +9,20 @@ export const CHAT_THREADS_INDEX_KEY = `${CHAT_HISTORY_DIR}/threads.json`;
 export const CHAT_THREADS_DIR = `${CHAT_HISTORY_DIR}/threads`;
 export const DEFAULT_THREAD_TITLE = 'New Chat';
 
+export const AttachedChatArticleSchema = z.object({
+	id: z.string().min(1),
+	title: z.string().min(1),
+	contextText: z.string().min(1),
+	isSummarized: z.boolean().optional(),
+});
+export type AttachedChatArticle = z.infer<typeof AttachedChatArticleSchema>;
+
 export const ChatThreadMetaSchema = z.object({
 	id: z.string().min(1),
 	title: z.string().min(1),
 	updatedAt: z.string().min(1),
 	systemPrompt: z.string().optional(),
+	attachedArticle: AttachedChatArticleSchema.optional(),
 });
 export type ChatThreadMeta = z.infer<typeof ChatThreadMetaSchema>;
 
@@ -168,6 +177,23 @@ export class ChatThreadStore {
 				? {
 						...t,
 						systemPrompt: trimmed || undefined,
+						updatedAt: localTimestamp(),
+					}
+				: t,
+		);
+		return this.saveIndex({ ...index, threads });
+	}
+
+	async updateAttachedArticle(
+		threadId: string,
+		attachedArticle: AttachedChatArticle | undefined,
+	): Promise<ChatThreadsIndex> {
+		const index = await this.loadIndex();
+		const threads = index.threads.map((t) =>
+			t.id === threadId
+				? {
+						...t,
+						attachedArticle,
 						updatedAt: localTimestamp(),
 					}
 				: t,

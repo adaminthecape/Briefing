@@ -1,13 +1,25 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import {
+	BriefingStore,
+	createSampleBriefings,
+	type BriefingListItem,
+	type BriefingRecord,
+} from '@core/briefing/index.js';
+import {
+	buildSystemPromptWithArticle,
 	ChatHistoryStore,
 	ChatThreadStore,
 	DEFAULT_CHAT_HISTORY_KEY,
+	formatBriefingForChat,
+	MAX_CHAT_ARTICLE_TOKENS,
+	type AttachedChatArticle,
 	type ChatThreadMeta,
 	type StoredChatTurn,
 } from '@core/chat/index.js';
 import type { ChatMessage } from '@core/llm/openai.js';
+import { estimateTokenCount, summarizeLongText } from '@core/llm/text-trim.js';
+import ChatArticleAttachmentBar from '@/components/chat/ChatArticleAttachmentBar.vue';
 import ChatPanel from '@/components/chat/ChatPanel.vue';
 import ChatThreadList from '@/components/chat/ChatThreadList.vue';
 import AiModelPicker from '@/components/common/AiModelPicker.vue';
@@ -17,6 +29,7 @@ import UiButton from '@/components/ui/UiButton.vue';
 import UiModal from '@/components/ui/UiModal.vue';
 import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import UiTextarea from '@/components/ui/UiTextarea.vue';
+import UiTextTrimModal from '@/components/ui/UiTextTrimModal.vue';
 import { getAppService } from '@/services/tauriApp.js';
 import { useAppState } from '@/state/appState.js';
 import { createChatController, type ChatStreamCallbacks } from '@/state/chatState.js';
@@ -94,6 +107,16 @@ const threadsOpen = ref(props.defaultThreadsOpen && isWideViewport.value);
 const showEasySetup = ref(false);
 const showSystemPromptModal = ref(false);
 const systemPromptDraft = ref('');
+const briefingArticles = ref<BriefingListItem[]>([]);
+const trimModalOpen = ref(false);
+const trimLoading = ref(false);
+const trimError = ref<string | null>(null);
+const trimSummary = ref('');
+const pendingTrimArticle = ref<{
+	record: BriefingRecord;
+	fullText: string;
+	tokens: number;
+} | null>(null);
 let wideMediaQuery: MediaQueryList | null = null;
 let onWideMediaChange: ((event: MediaQueryListEvent) => void) | null = null;
 
@@ -136,16 +159,35 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 });
 
 const effectiveSystemPrompt = computed(() => {
-	if (props.showThreadList && props.showSystemPrompt) {
-		return activeThread.value?.systemPrompt ?? props.systemPrompt;
-	}
-	return props.systemPrompt;
+	const basePrompt =
+		props.showThreadList && props.showSystemPrompt
+			? (activeThread.value?.systemPrompt ?? props.systemPrompt)
+			: props.systemPrompt;
+	const attached = props.showThreadList ? activeThread.value?.attachedArticle : undefined;
+	return buildSystemPromptWithArticle(basePrompt, attached);
 });
 
 async function getThreadStore(): Promise<ChatThreadStore> {
 	const service = await getAppService();
 	const fs = await service.getTrackedFs();
 	return new ChatThreadStore(fs);
+}
+
+async function getBriefingStore(): Promise<BriefingStore> {
+	const service = await getAppService();
+	const fs = await service.getTrackedFs();
+	return new BriefingStore(fs);
+}
+
+async function loadBriefingArticles(): Promise<void> {
+	if (!props.showThreadList) return;
+	try {
+		const store = await getBriefingStore();
+		await store.seedIfEmpty(createSampleBriefings());
+		briefingArticles.value = await store.list();
+	} catch {
+		// Non-fatal: article attachment dropdown remains empty if briefing store fails.
+	}
 }
 
 async function getActiveHistoryStore(): Promise<ChatHistoryStore> {
@@ -349,6 +391,110 @@ async function saveSystemPrompt(): Promise<void> {
 	showSystemPromptModal.value = false;
 }
 
+async function persistAttachedArticle(
+	attachedArticle: AttachedChatArticle | undefined,
+): Promise<void> {
+	if (!activeThreadId.value) return;
+	const threadStore = await getThreadStore();
+	const index = await threadStore.updateAttachedArticle(
+		activeThreadId.value,
+		attachedArticle,
+	);
+	threads.value = index.threads;
+}
+
+function buildFallbackBriefingSummary(record: BriefingRecord): string {
+	const lines = [`Title: ${record.title}`, '', record.summary.summary];
+	if (record.summary.takeaways.length > 0) {
+		lines.push('', 'Key takeaways:', ...record.summary.takeaways.map((t) => `- ${t}`));
+	}
+	return lines.join('\n');
+}
+
+async function runArticleTrimSummary(): Promise<void> {
+	const pending = pendingTrimArticle.value;
+	if (!pending) return;
+
+	trimLoading.value = true;
+	trimError.value = null;
+	trimSummary.value = '';
+
+	if (!hasConfiguredModel.value) {
+		trimSummary.value = buildFallbackBriefingSummary(pending.record);
+		trimLoading.value = false;
+		return;
+	}
+
+	try {
+		const service = await getAppService();
+		const summary = await summarizeLongText(service, pending.fullText, {
+			label: 'article',
+			maxTokens: MAX_CHAT_ARTICLE_TOKENS,
+			onContentDelta: (delta) => {
+				trimSummary.value += delta;
+			},
+		});
+		trimSummary.value = summary;
+	} catch (err) {
+		trimError.value = err instanceof Error ? err.message : String(err);
+	} finally {
+		trimLoading.value = false;
+	}
+}
+
+async function handleSelectAttachedArticle(articleId: string): Promise<void> {
+	if (!props.showThreadList || !activeThreadId.value) return;
+	if (!articleId) {
+		await persistAttachedArticle(undefined);
+		return;
+	}
+	const store = await getBriefingStore();
+	const record = await store.get(articleId);
+	const fullText = formatBriefingForChat(record);
+	const tokens = estimateTokenCount(fullText);
+
+	if (tokens <= MAX_CHAT_ARTICLE_TOKENS) {
+		await persistAttachedArticle({
+			id: record.id,
+			title: record.title,
+			contextText: fullText,
+			isSummarized: false,
+		});
+		return;
+	}
+
+	pendingTrimArticle.value = { record, fullText, tokens };
+	trimModalOpen.value = true;
+	await runArticleTrimSummary();
+}
+
+async function handleConfirmTrimmedArticle(): Promise<void> {
+	const pending = pendingTrimArticle.value;
+	const trimmed = trimSummary.value.trim();
+	if (!pending || !trimmed) return;
+	await persistAttachedArticle({
+		id: pending.record.id,
+		title: pending.record.title,
+		contextText: trimmed,
+		isSummarized: true,
+	});
+	trimModalOpen.value = false;
+	pendingTrimArticle.value = null;
+}
+
+async function handleKeepFullArticle(): Promise<void> {
+	const pending = pendingTrimArticle.value;
+	trimModalOpen.value = false;
+	pendingTrimArticle.value = null;
+	if (!pending) return;
+	await persistAttachedArticle({
+		id: pending.record.id,
+		title: pending.record.title,
+		contextText: pending.fullText,
+		isSummarized: false,
+	});
+}
+
 async function handleAddInBrowser(model: string): Promise<void> {
 	await appState.addIntegration({
 		id: 'in-browser',
@@ -363,6 +509,7 @@ async function handleAddInBrowser(model: string): Promise<void> {
 
 onMounted(() => {
 	void chat.load();
+	void loadBriefingArticles();
 	if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
 		wideMediaQuery = window.matchMedia(WIDE_CHAT_QUERY);
 		onWideMediaChange = (event: MediaQueryListEvent) => {
@@ -482,6 +629,15 @@ onUnmounted(() => {
 							/>
 						</div>
 					</template>
+					<template v-if="showThreadList" #subheader>
+						<ChatArticleAttachmentBar
+							:articles="briefingArticles"
+							:attached-article="activeThread?.attachedArticle ?? null"
+							:disabled="chat.sending.value || chat.loading.value"
+							@select-article="(id) => void handleSelectAttachedArticle(id)"
+							@detach="() => void persistAttachedArticle(undefined)"
+						/>
+					</template>
 				</ChatPanel>
 			</div>
 		</div>
@@ -522,6 +678,25 @@ onUnmounted(() => {
 				/>
 			</template>
 		</UiModal>
+
+		<UiTextTrimModal
+			v-if="showThreadList"
+			:open="trimModalOpen"
+			title="Summarize Attached Article"
+			item-label="article"
+			summary-label="Article Summary for Chat"
+			:loading="trimLoading"
+			:error="trimError"
+			:original-tokens="pendingTrimArticle?.tokens ?? 0"
+			:max-tokens="MAX_CHAT_ARTICLE_TOKENS"
+			:summary="trimSummary"
+			confirm-label="Attach Summary"
+			keep-label="Attach Full Article"
+			@update:summary="trimSummary = $event"
+			@confirm="() => void handleConfirmTrimmedArticle()"
+			@keep-original="() => void handleKeepFullArticle()"
+			@retry="() => void runArticleTrimSummary()"
+		/>
 
 		<EasyAiSetupModal
 			v-if="showSetupBanner || showModelPicker"

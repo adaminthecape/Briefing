@@ -148,6 +148,8 @@ function handleConfirmClear(): void {
 			</div>
 		</div>
 
+		<slot name="subheader" />
+
 		<ErrorBanner :message="error" />
 
 		<ChatMessageList

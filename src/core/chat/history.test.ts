@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DirEntry, FileSystemInterface } from '../ports.js';
+import { buildSystemPromptWithArticle, formatBriefingForChat } from './article-context.js';
 import { ChatHistoryStore } from './history.js';
 import { ChatThreadStore } from './threads.js';
 
@@ -131,5 +132,72 @@ describe('ChatThreadStore', () => {
 		const afterDelete = await threads.deleteThread(withSecond.activeThreadId);
 		expect(afterDelete.threads).toHaveLength(1);
 		expect(afterDelete.activeThreadId).toBe(initial.threads[0].id);
+	});
+
+	it('persists and clears attached articles on a thread', async () => {
+		const fs = createMemoryFs();
+		const threads = new ChatThreadStore(fs);
+		const initial = await threads.loadIndex();
+		const threadId = initial.activeThreadId;
+
+		const attached = {
+			id: 'sample-article',
+			title: 'Sample Article',
+			contextText: 'Title: Sample Article\n\nKey content here.',
+			isSummarized: true,
+		};
+
+		const updated = await threads.updateAttachedArticle(threadId, attached);
+		expect(updated.threads[0].attachedArticle).toEqual(attached);
+
+		// Reloading from storage preserves the attached article.
+		const reloaded = await new ChatThreadStore(fs).loadIndex();
+		expect(reloaded.threads[0].attachedArticle).toEqual(attached);
+
+		const detached = await threads.updateAttachedArticle(threadId, undefined);
+		expect(detached.threads[0].attachedArticle).toBeUndefined();
+	});
+});
+
+describe('chat article context helpers', () => {
+	it('formats a briefing record and combines it with an optional base system prompt', () => {
+		const formatted = formatBriefingForChat({
+			id: 'art-1',
+			title: 'Local-First Architecture',
+			byline: 'Jane Doe',
+			sourceUrl: 'https://example.com/local-first',
+			wordCount: 8,
+			sections: [
+				{ id: 'sec-1', index: 0, heading: 'Intro', text: 'Local-first keeps data on device.', wordCount: 5 },
+				{ id: 'sec-2', index: 1, text: 'Sync happens later.', wordCount: 3 },
+			],
+			summary: {
+				headline: 'Local-First Architecture',
+				summary: 'Short summary',
+				takeaways: ['Takeaway 1'],
+				spokenScript: 'Short script',
+				estimatedListenSeconds: 10,
+				source: 'extractive',
+			},
+			createdAt: '2026-12-14T00:00:00Z',
+			updatedAt: '2026-12-14T00:00:00Z',
+		});
+
+		expect(formatted).toContain('Title: Local-First Architecture');
+		expect(formatted).toContain('Byline: Jane Doe');
+		expect(formatted).toContain('[Section 1: Intro]');
+		expect(formatted).toContain('[Section 2]');
+
+		expect(buildSystemPromptWithArticle('Be concise.', undefined)).toBe('Be concise.');
+		expect(buildSystemPromptWithArticle(undefined, undefined)).toBeUndefined();
+
+		const combined = buildSystemPromptWithArticle('Be concise.', {
+			id: 'art-1',
+			title: 'Local-First Architecture',
+			contextText: formatted,
+		});
+		expect(combined).toContain('Be concise.');
+		expect(combined).toContain('Attached article for reference ("Local-First Architecture")');
+		expect(combined).toContain('Local-First Architecture');
 	});
 });
