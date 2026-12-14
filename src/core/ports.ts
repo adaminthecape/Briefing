@@ -149,3 +149,17 @@ export interface NotificationPlatformAdapter {
 	subscribe(onFired: (reminder: ScheduledReminderPayload) => void): Promise<() => void>;
 	dispose(): void;
 }
+
+export interface FetchedPage {
+	html: string;
+	finalUrl: string;
+	contentType?: string;
+}
+
+/**
+ * Host-agnostic web page fetcher for reader/briefing extraction.
+ * Browser adapters call a stateless CORS proxy; Tauri/Node adapters fetch directly.
+ */
+export interface ArticleExtractor {
+	fetchPage(url: string, signal?: AbortSignal): Promise<FetchedPage>;
+}

@@ -45,3 +45,11 @@ export function createRegistry<C extends ToolContext = ToolContext>(
 
 /** Default empty tool registry. Register app-specific tools here or pass custom registries per chat. */
 export const TOOL_REGISTRY: ToolRegistry = createRegistry([]);
+
+export {
+	createArticleToolRegistry,
+	listArticleSectionsTool,
+	readArticleSectionTool,
+	searchArticleTool,
+	type BriefingToolContext,
+} from './article.js';
