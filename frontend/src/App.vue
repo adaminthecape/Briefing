@@ -69,14 +69,14 @@ const breadcrumbs = computed<BottomNavBreadcrumbItem[]>(() => {
 	const current = VIEW_LABELS[activeView.value];
 	const items: BottomNavBreadcrumbItem[] = [
 		{
-			id: 'home',
+			id: 'briefing',
 			label: APP_META.name,
-			icon: 'file',
-			clickable: activeView.value !== 'home',
-			active: activeView.value === 'home',
+			icon: 'volume-high',
+			clickable: activeView.value !== 'briefing',
+			active: activeView.value === 'briefing',
 		},
 	];
-	if (activeView.value !== 'home') {
+	if (activeView.value !== 'briefing') {
 		items.push({
 			id: activeView.value,
 			label: current.label,
@@ -106,7 +106,7 @@ function handleBack(): void {
 		restoreNavigationState(prev.snapshot);
 		return;
 	}
-	navigateTo('home');
+	navigateTo('briefing');
 }
 
 function handleSelectHistory(index: number): void {
