@@ -20,6 +20,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
 	selectVoice: [voiceId: string];
+	openEasyVoiceSetup: [];
 }>();
 
 const open = ref(false);
@@ -155,6 +156,19 @@ onUnmounted(() => {
 			>
 				<AppIcon :name="testing ? 'stop' : 'play'" />
 			</UiButton>
+
+			<UiButton
+				variant="ghost"
+				size="xs"
+				class="easy-setup-btn"
+				:disabled="disabled"
+				tooltip="Easy Voice Setup"
+				tooltip-position="top"
+				aria-label="Easy Voice Setup"
+				@click="emit('openEasyVoiceSetup')"
+			>
+				<AppIcon name="generate" />
+			</UiButton>
 		</div>
 
 		<div
@@ -258,7 +272,8 @@ onUnmounted(() => {
 	margin-left: auto;
 }
 
-.voice-test-btn {
+.voice-test-btn,
+.easy-setup-btn {
 	width: 1.65rem;
 	height: 1.65rem;
 	padding: 0;

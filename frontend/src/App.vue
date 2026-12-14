@@ -4,6 +4,9 @@ import AppSidebar from '@/components/sidebar/AppSidebar.vue';
 import BottomNavBar, { type BottomNavBreadcrumbItem } from '@/components/sidebar/BottomNavBar.vue';
 import DemoScreenshotButton from '@/components/common/DemoScreenshotButton.vue';
 import EasyAiSetupModal from '@/components/common/EasyAiSetupModal.vue';
+import EasyVoiceSetupModal from '@/components/common/EasyVoiceSetupModal.vue';
+import { isAnyTtsSupported } from '@/services/tts.js';
+import { useEasyVoiceSetupState } from '@/state/easyVoiceSetupState.js';
 import UiAppShell from '@/components/ui/UiAppShell.vue';
 import { APP_META } from '@/config/appMeta.js';
 import { buildScreenshotLocationName, isDemoScreenshotEnabled } from '@/services/screenshot.js';
@@ -47,6 +50,12 @@ const {
 	openEasySetup,
 	closeEasySetup,
 } = useEasySetupState();
+const {
+	isOpen: easyVoiceSetupOpen,
+	openEasyVoiceSetup,
+	closeEasyVoiceSetup,
+} = useEasyVoiceSetupState();
+const ttsSupported = isAnyTtsSupported();
 
 const VIEW_LABELS: Record<ActiveView, { label: string; icon: BottomNavBreadcrumbItem['icon'] }> = {
 	briefing: { label: 'Audio Briefing', icon: 'volume-high' },
@@ -177,6 +186,7 @@ onMounted(() => {
 				@select-voice="setSelectedVoice"
 				@refresh-models="() => void refreshModels()"
 				@open-easy-setup="openEasySetup"
+				@open-easy-voice-setup="openEasyVoiceSetup"
 			/>
 		</template>
 
@@ -220,6 +230,15 @@ onMounted(() => {
 				@select-integration="(id) => void selectIntegration(id)"
 				@select-model="(model) => void setIntegrationModel(model)"
 				@add-in-browser="(model) => void handleAddInBrowserIntegration(model)"
+			/>
+			<EasyVoiceSetupModal
+				:open="easyVoiceSetupOpen"
+				:selected-voice="selectedVoice"
+				:options="voiceOptions"
+				:tts-supported="ttsSupported"
+				@close="closeEasyVoiceSetup"
+				@select-voice="setSelectedVoice"
+				@open-advanced-test="handleNavigate('voice-test')"
 			/>
 			<DemoScreenshotButton
 				v-if="showDemoScreenshot"

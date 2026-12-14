@@ -50,6 +50,7 @@ const emit = defineEmits<{
 	selectVoice: [voiceId: string];
 	refreshModels: [];
 	openEasySetup: [];
+	openEasyVoiceSetup: [];
 }>();
 
 const navItems: readonly { id: ActiveView; label: string; icon: AppIconName }[] = [
@@ -96,6 +97,7 @@ const navItems: readonly { id: ActiveView; label: string; icon: AppIconName }[] 
 					:selected-voice="selectedVoice"
 					:options="voiceOptions"
 					@select-voice="(voiceId) => emit('selectVoice', voiceId)"
+					@open-easy-voice-setup="emit('openEasyVoiceSetup')"
 				/>
 				<SidebarAiPicker
 					:integrations="integrations"
