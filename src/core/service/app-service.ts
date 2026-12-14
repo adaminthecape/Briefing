@@ -13,7 +13,7 @@ import { importSyncKey } from '../sync/crypto.js';
 import { SyncClient } from '../sync/SyncClient.js';
 import { SyncEngine, type SyncRunResult } from '../sync/SyncEngine.js';
 import { SyncJournal, SyncTrackingFs } from '../sync/SyncTrackingFs.js';
-import { AppError } from '../utils/errors.js';
+import { AppError, createAbortError } from '../utils/errors.js';
 import { parseJson } from '../utils/json.js';
 
 export interface AppServiceDeps {
@@ -37,11 +37,15 @@ export interface ChatOptions<C extends ToolContext = ToolContext> {
 	toolContext?: C;
 	maxIterations?: number;
 	onContentDelta?: (delta: string) => void;
+	onReasoningDelta?: (delta: string) => void;
+	onToolCall?: (tool: ChatToolEvent) => void;
+	signal?: AbortSignal;
 }
 
 export interface ChatResult {
 	reply: string;
 	reasoning?: string | null;
+	model?: string;
 	toolEvents: ChatToolEvent[];
 	toolErrors: number;
 }
@@ -273,6 +277,9 @@ export class AppService {
 		const maxIterations = Math.max(1, options.maxIterations ?? agent.maxIterations);
 
 		for (let i = 0; i < maxIterations; i++) {
+			if (options.signal?.aborted) {
+				throw createAbortError();
+			}
 			const reply = await this.llm.chat({
 				backend: agent.backend,
 				baseUrl: agent.baseUrl,
@@ -284,12 +291,15 @@ export class AppService {
 				timeoutMs: agent.timeoutMs,
 				thinking: agent.thinking,
 				onContentDelta: options.onContentDelta,
+				onReasoningDelta: options.onReasoningDelta,
+				signal: options.signal,
 			});
 
 			if (reply.toolCalls.length === 0) {
 				return {
 					reply: reply.content,
 					reasoning: reply.reasoning,
+					model: agent.model,
 					toolEvents,
 					toolErrors,
 				};
@@ -304,10 +314,15 @@ export class AppService {
 
 			const ctx = (options.toolContext ?? { fs: this.fs }) as C;
 			for (const call of reply.toolCalls) {
+				if (options.signal?.aborted) {
+					throw createAbortError();
+				}
 				const tool = tools[call.name];
 				if (!tool) {
 					toolErrors++;
-					toolEvents.push({ name: call.name, ok: false, summary: 'Unknown tool' });
+					const event: ChatToolEvent = { name: call.name, ok: false, summary: 'Unknown tool' };
+					toolEvents.push(event);
+					options.onToolCall?.(event);
 					messages.push({
 						role: 'tool',
 						toolCallId: call.id,
@@ -320,7 +335,9 @@ export class AppService {
 						? parseJson(call.arguments, `Tool "${call.name}" arguments`)
 						: {};
 					const result = await tool.invoke(rawArgs, ctx);
-					toolEvents.push({ name: call.name, ok: true });
+					const event: ChatToolEvent = { name: call.name, ok: true };
+					toolEvents.push(event);
+					options.onToolCall?.(event);
 					messages.push({
 						role: 'tool',
 						toolCallId: call.id,
@@ -329,7 +346,9 @@ export class AppService {
 				} catch (err) {
 					toolErrors++;
 					const message = err instanceof Error ? err.message : String(err);
-					toolEvents.push({ name: call.name, ok: false, summary: message });
+					const event: ChatToolEvent = { name: call.name, ok: false, summary: message };
+					toolEvents.push(event);
+					options.onToolCall?.(event);
 					messages.push({
 						role: 'tool',
 						toolCallId: call.id,
@@ -339,6 +358,9 @@ export class AppService {
 			}
 		}
 
+		if (options.signal?.aborted) {
+			throw createAbortError();
+		}
 		// Tool budget reached: make one final call with tools disabled so the model produces a user-facing reply.
 		const finalReply = await this.llm.chat({
 			backend: agent.backend,
@@ -351,10 +373,13 @@ export class AppService {
 			timeoutMs: agent.timeoutMs,
 			thinking: agent.thinking,
 			onContentDelta: options.onContentDelta,
+			onReasoningDelta: options.onReasoningDelta,
+			signal: options.signal,
 		});
 		return {
 			reply: finalReply.content,
 			reasoning: finalReply.reasoning,
+			model: agent.model,
 			toolEvents,
 			toolErrors,
 		};

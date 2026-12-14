@@ -1,22 +1,186 @@
 <script setup lang="ts">
-import { ref, type DeepReadonly } from 'vue';
+import { computed, onUnmounted, ref, type DeepReadonly } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import MarkdownViewer from '@/components/common/MarkdownViewer.vue';
+import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
+import UiTextarea from '@/components/ui/UiTextarea.vue';
+import { isTtsSupported, speakText, stopSpeaking } from '@/services/tts.js';
 import type { ChatMessageItem } from '@/state/chatState.js';
 
-defineProps<{
-	message: DeepReadonly<ChatMessageItem>;
+const props = withDefaults(
+	defineProps<{
+		message: DeepReadonly<ChatMessageItem>;
+		canEdit?: boolean;
+		canRegenerate?: boolean;
+		showCopy?: boolean;
+		showSpeak?: boolean;
+		disabled?: boolean;
+	}>(),
+	{
+		canEdit: false,
+		canRegenerate: false,
+		showCopy: true,
+		showSpeak: true,
+		disabled: false,
+	},
+);
+
+const emit = defineEmits<{
+	edit: [id: string, text: string];
+	regenerate: [id: string];
 }>();
 
 const showReasoning = ref(false);
+const copied = ref(false);
+const speaking = ref(false);
+const editing = ref(false);
+const editDraft = ref('');
+const ttsSupported = isTtsSupported();
+
+let copyTimer: number | null = null;
+
+const formattedTime = computed(() => {
+	const raw = props.message.createdAt;
+	if (!raw) {
+		return '';
+	}
+	const date = new Date(raw);
+	if (Number.isNaN(date.getTime())) {
+		return raw;
+	}
+	const now = new Date();
+	const sameDay =
+		date.getFullYear() === now.getFullYear() &&
+		date.getMonth() === now.getMonth() &&
+		date.getDate() === now.getDate();
+	if (sameDay) {
+		return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+	}
+	return date.toLocaleDateString([], { month: 'short', day: 'numeric' }) +
+		' ' +
+		date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+});
+
+async function handleCopy(): Promise<void> {
+	if (!props.message.text) {
+		return;
+	}
+	await navigator.clipboard?.writeText(props.message.text);
+	copied.value = true;
+	if (copyTimer !== null) {
+		window.clearTimeout(copyTimer);
+	}
+	copyTimer = window.setTimeout(() => {
+		copied.value = false;
+	}, 1500);
+}
+
+async function handleToggleSpeak(): Promise<void> {
+	if (speaking.value) {
+		stopSpeaking();
+		speaking.value = false;
+		return;
+	}
+	if (!props.message.text) {
+		return;
+	}
+	try {
+		await speakText(props.message.text, {
+			onStart: () => {
+				speaking.value = true;
+			},
+			onEnd: () => {
+				speaking.value = false;
+			},
+		});
+	} catch {
+		speaking.value = false;
+	}
+}
+
+function startEdit(): void {
+	editDraft.value = props.message.text;
+	editing.value = true;
+}
+
+function cancelEdit(): void {
+	editing.value = false;
+	editDraft.value = '';
+}
+
+function submitEdit(): void {
+	const trimmed = editDraft.value.trim();
+	if (!trimmed) {
+		return;
+	}
+	editing.value = false;
+	emit('edit', props.message.id, trimmed);
+}
+
+onUnmounted(() => {
+	if (copyTimer !== null) {
+		window.clearTimeout(copyTimer);
+	}
+	if (speaking.value) {
+		stopSpeaking();
+	}
+});
 </script>
 
 <template>
 	<article class="chat-message" :class="[message.role, { streaming: message.streaming }]">
 		<header class="message-meta">
-			<span class="message-role">{{ message.role === 'user' ? 'You' : 'Assistant' }}</span>
-			<span v-if="message.createdAt" class="message-time">{{ message.createdAt }}</span>
+			<div class="message-meta-left">
+				<span class="message-role">{{ message.role === 'user' ? 'You' : 'Assistant' }}</span>
+				<UiBadge v-if="message.role === 'assistant' && message.model" class="message-model">
+					{{ message.model }}
+				</UiBadge>
+				<UiBadge v-if="message.aborted" variant="accent" class="message-stopped">
+					Stopped
+				</UiBadge>
+			</div>
+			<div class="message-meta-right">
+				<div v-if="!message.streaming && !editing" class="message-actions">
+					<UiButton
+						v-if="showCopy && message.text"
+						variant="ghost"
+						size="xs"
+						:icon="copied ? 'check' : 'copy'"
+						:aria-label="copied ? 'Copied' : 'Copy message'"
+						:tooltip="copied ? 'Copied!' : 'Copy message'"
+						@click="void handleCopy()"
+					/>
+					<UiButton
+						v-if="showSpeak && message.role === 'assistant' && ttsSupported && message.text"
+						variant="ghost"
+						size="xs"
+						:icon="speaking ? 'stop' : 'volume-high'"
+						:aria-label="speaking ? 'Stop reading' : 'Read aloud'"
+						:tooltip="speaking ? 'Stop reading' : 'Read aloud'"
+						@click="void handleToggleSpeak()"
+					/>
+					<UiButton
+						v-if="message.role === 'user' && canEdit && !disabled"
+						variant="ghost"
+						size="xs"
+						icon="edit"
+						aria-label="Edit message"
+						tooltip="Edit & resend"
+						@click="startEdit"
+					/>
+					<UiButton
+						v-if="message.role === 'assistant' && canRegenerate && !disabled"
+						variant="ghost"
+						size="xs"
+						icon="reset"
+						aria-label="Regenerate response"
+						tooltip="Regenerate from here"
+						@click="emit('regenerate', message.id)"
+					/>
+				</div>
+				<span v-if="formattedTime" class="message-time" :title="message.createdAt">{{ formattedTime }}</span>
+			</div>
 		</header>
 
 		<div v-if="message.reasoning" class="reasoning-block">
@@ -24,7 +188,7 @@ const showReasoning = ref(false);
 				variant="ghost"
 				size="xs"
 				:icon="showReasoning ? 'chevron-down' : 'chevron-right'"
-				label="Reasoning"
+				:label="message.streaming && !message.text ? 'Thinking...' : 'Reasoning'"
 				class="reasoning-toggle"
 				:aria-expanded="showReasoning"
 				@click="showReasoning = !showReasoning"
@@ -46,7 +210,32 @@ const showReasoning = ref(false);
 		</div>
 
 		<div class="message-body">
-			<template v-if="message.role === 'user'">
+			<template v-if="editing">
+				<div class="edit-box">
+					<UiTextarea
+						v-model="editDraft"
+						:rows="3"
+						aria-label="Edit message"
+					/>
+					<div class="edit-actions">
+						<UiButton
+							variant="ghost"
+							size="xs"
+							label="Cancel"
+							@click="cancelEdit"
+						/>
+						<UiButton
+							variant="primary"
+							size="xs"
+							icon="send"
+							label="Save & Send"
+							:disabled="!editDraft.trim()"
+							@click="submitEdit"
+						/>
+					</div>
+				</div>
+			</template>
+			<template v-else-if="message.role === 'user'">
 				<p class="user-text">{{ message.text }}</p>
 			</template>
 			<template v-else>
@@ -96,6 +285,35 @@ const showReasoning = ref(false);
 	gap: 0.75rem;
 	font-size: 0.75rem;
 	color: var(--text);
+	min-height: 1.5rem;
+}
+
+.message-meta-left {
+	display: flex;
+	align-items: center;
+	gap: var(--space-xs);
+	min-width: 0;
+	flex-wrap: wrap;
+}
+
+.message-meta-right {
+	display: flex;
+	align-items: center;
+	gap: var(--space-xs);
+	flex-shrink: 0;
+}
+
+.message-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.15rem;
+	opacity: 0.65;
+	transition: opacity 0.15s ease;
+}
+
+.chat-message:hover .message-actions,
+.chat-message:focus-within .message-actions {
+	opacity: 1;
 }
 
 .message-role {
@@ -103,8 +321,31 @@ const showReasoning = ref(false);
 	color: var(--text-h);
 }
 
+.message-model {
+	font-family: var(--mono);
+	font-size: 0.68rem;
+}
+
+.message-stopped {
+	font-size: 0.68rem;
+}
+
 .message-time {
 	opacity: 0.7;
+	white-space: nowrap;
+}
+
+.edit-box {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-xs);
+	min-width: 16rem;
+}
+
+.edit-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--space-xs);
 }
 
 .reasoning-block {

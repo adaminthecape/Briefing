@@ -1,0 +1,531 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import {
+	ChatHistoryStore,
+	ChatThreadStore,
+	DEFAULT_CHAT_HISTORY_KEY,
+	type ChatThreadMeta,
+	type StoredChatTurn,
+} from '@core/chat/index.js';
+import type { ChatMessage } from '@core/llm/openai.js';
+import ChatPanel from '@/components/chat/ChatPanel.vue';
+import ChatThreadList from '@/components/chat/ChatThreadList.vue';
+import AiModelPicker from '@/components/common/AiModelPicker.vue';
+import EasyAiSetupModal from '@/components/common/EasyAiSetupModal.vue';
+import UiBanner from '@/components/ui/UiBanner.vue';
+import UiButton from '@/components/ui/UiButton.vue';
+import UiModal from '@/components/ui/UiModal.vue';
+import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
+import UiTextarea from '@/components/ui/UiTextarea.vue';
+import { getAppService } from '@/services/tauriApp.js';
+import { useAppState } from '@/state/appState.js';
+import { createChatController, type ChatStreamCallbacks } from '@/state/chatState.js';
+
+const props = withDefaults(
+	defineProps<{
+		showHeader?: boolean;
+		title?: string;
+		subtitle?: string;
+		panelTitle?: string;
+		showThreadList?: boolean;
+		defaultThreadsOpen?: boolean;
+		showModelPicker?: boolean;
+		showModelBadge?: boolean;
+		showSystemPrompt?: boolean;
+		showSetupBanner?: boolean;
+		showCopy?: boolean;
+		showSpeak?: boolean;
+		canEdit?: boolean;
+		canRegenerate?: boolean;
+		canRetry?: boolean;
+		voice?: boolean;
+		fillHeight?: boolean;
+		starterPrompts?: readonly string[];
+		placeholder?: string;
+		emptyText?: string;
+		storageKey?: string;
+		systemPrompt?: string;
+	}>(),
+	{
+		showHeader: true,
+		title: 'AI Chat',
+		subtitle: 'Chat with your selected AI provider or local in-browser model.',
+		panelTitle: 'Conversation',
+		showThreadList: true,
+		defaultThreadsOpen: true,
+		showModelPicker: true,
+		showModelBadge: false,
+		showSystemPrompt: true,
+		showSetupBanner: true,
+		showCopy: true,
+		showSpeak: true,
+		canEdit: true,
+		canRegenerate: true,
+		canRetry: true,
+		voice: true,
+		fillHeight: true,
+		starterPrompts: () => [
+			'Summarize what this app template can do',
+			'Help me brainstorm a feature plan',
+			'Explain a concept step by step',
+		],
+		placeholder: 'Ask anything...',
+		emptyText: 'Start a conversation with your configured AI model.',
+		storageKey: DEFAULT_CHAT_HISTORY_KEY,
+		systemPrompt: undefined,
+	},
+);
+
+const appState = useAppState();
+
+const threads = ref<ChatThreadMeta[]>([]);
+const activeThreadId = ref<string | null>(null);
+const threadsOpen = ref(props.defaultThreadsOpen);
+const showEasySetup = ref(false);
+const showSystemPromptModal = ref(false);
+const systemPromptDraft = ref('');
+
+const activeThread = computed(
+	() => threads.value.find((t) => t.id === activeThreadId.value) ?? null,
+);
+
+const hasConfiguredModel = computed(
+	() => Boolean(appState.state.selectedIntegrationId && appState.state.selectedModel.trim()),
+);
+
+const headerActions = computed<PageHeaderAction[]>(() => {
+	if (!props.showThreadList) {
+		return [];
+	}
+	return [
+		{
+			id: 'toggle-threads',
+			label: threadsOpen.value ? 'Hide Chats' : 'Chats',
+			icon: 'chat',
+			variant: threadsOpen.value ? 'secondary' : 'ghost',
+			onClick: () => {
+				threadsOpen.value = !threadsOpen.value;
+			},
+		},
+		{
+			id: 'new-chat',
+			label: 'New Chat',
+			icon: 'plus',
+			variant: 'primary',
+			disabled: chat.sending.value,
+			onClick: () => void handleCreateThread(),
+		},
+	];
+});
+
+const effectiveSystemPrompt = computed(() => {
+	if (props.showThreadList && props.showSystemPrompt) {
+		return activeThread.value?.systemPrompt ?? props.systemPrompt;
+	}
+	return props.systemPrompt;
+});
+
+async function getThreadStore(): Promise<ChatThreadStore> {
+	const service = await getAppService();
+	const fs = await service.getTrackedFs();
+	return new ChatThreadStore(fs);
+}
+
+async function getActiveHistoryStore(): Promise<ChatHistoryStore> {
+	const service = await getAppService();
+	const fs = await service.getTrackedFs();
+	if (!props.showThreadList) {
+		return new ChatHistoryStore(fs, props.storageKey);
+	}
+	const threadStore = new ChatThreadStore(fs);
+	let id = activeThreadId.value;
+	if (!id) {
+		const index = await threadStore.loadIndex();
+		threads.value = index.threads;
+		activeThreadId.value = index.activeThreadId;
+		id = index.activeThreadId;
+	}
+	return threadStore.getHistoryStore(id);
+}
+
+async function runChatTurn(
+	turns: readonly StoredChatTurn[],
+	store: ChatHistoryStore,
+	callbacks: ChatStreamCallbacks,
+) {
+	const service = await getAppService();
+	const history: ChatMessage[] = turns.map((t) => ({
+		role: t.role,
+		content: t.text,
+	}));
+
+	const result = await service.chat(history, {
+		systemPrompt: effectiveSystemPrompt.value,
+		onContentDelta: callbacks.onDelta,
+		onReasoningDelta: callbacks.onReasoningDelta,
+		onToolCall: (tool) => {
+			callbacks.onToolCall?.({
+				name: tool.name,
+				ok: tool.ok,
+				detail: tool.summary ?? (tool.ok ? 'ok' : 'error'),
+			});
+		},
+		signal: callbacks.signal,
+	});
+
+	const toolEvents = result.toolEvents.map((e) => ({
+		name: e.name,
+		ok: e.ok,
+		detail: e.summary ?? (e.ok ? 'ok' : 'error'),
+	}));
+
+	await store.appendTurn({
+		role: 'assistant',
+		text: result.reply,
+		reasoning: result.reasoning || undefined,
+		model: result.model || appState.state.selectedModel || undefined,
+		tools: toolEvents.length > 0 ? toolEvents : undefined,
+		created_at: new Date().toISOString(),
+	});
+
+	return {
+		reply: result.reply,
+		reasoning: result.reasoning ?? undefined,
+		model: result.model || appState.state.selectedModel || undefined,
+		toolEvents,
+		toolErrors: result.toolErrors,
+	};
+}
+
+const chat = createChatController({
+	loadHistory: async () => {
+		if (!props.showThreadList) {
+			const store = await getActiveHistoryStore();
+			return store.load();
+		}
+		const threadStore = await getThreadStore();
+		const index = await threadStore.loadIndex();
+		threads.value = index.threads;
+		activeThreadId.value = index.activeThreadId;
+		return threadStore.getHistoryStore(index.activeThreadId).load();
+	},
+	sendMessage: async (message, callbacks) => {
+		const store = await getActiveHistoryStore();
+		const updatedTurns = await store.appendTurn({
+			role: 'user',
+			text: message,
+			created_at: new Date().toISOString(),
+		});
+		if (props.showThreadList && activeThreadId.value) {
+			const threadStore = await getThreadStore();
+			const updatedIndex = await threadStore.touchThread(activeThreadId.value, message);
+			threads.value = updatedIndex.threads;
+		}
+		return runChatTurn(updatedTurns, store, callbacks);
+	},
+	retryLastMessage: async (callbacks) => {
+		const store = await getActiveHistoryStore();
+		const turns = await store.dropTrailingAssistantTurns();
+		return runChatTurn(turns, store, callbacks);
+	},
+	editAndResend: async (turnIndex, newText, callbacks) => {
+		const store = await getActiveHistoryStore();
+		const turns = await store.editUserTurnAndTruncate(
+			turnIndex,
+			newText,
+			new Date().toISOString(),
+		);
+		return runChatTurn(turns, store, callbacks);
+	},
+	regenerateFrom: async (turnIndex, callbacks) => {
+		const store = await getActiveHistoryStore();
+		const turns = await store.truncateFrom(turnIndex);
+		return runChatTurn(turns, store, callbacks);
+	},
+	onTurnAborted: async (partial) => {
+		const store = await getActiveHistoryStore();
+		await store.appendTurn({
+			role: 'assistant',
+			text: partial.text,
+			reasoning: partial.reasoning,
+			model: appState.state.selectedModel || undefined,
+			tools: partial.tools && partial.tools.length > 0 ? [...partial.tools] : undefined,
+			created_at: new Date().toISOString(),
+		});
+	},
+	clearHistory: async () => {
+		const store = await getActiveHistoryStore();
+		await store.clear();
+	},
+});
+
+async function handleCreateThread(): Promise<void> {
+	if (chat.sending.value || !props.showThreadList) {
+		return;
+	}
+	const threadStore = await getThreadStore();
+	const index = await threadStore.createThread();
+	threads.value = index.threads;
+	activeThreadId.value = index.activeThreadId;
+	await chat.load();
+}
+
+async function handleSelectThread(id: string): Promise<void> {
+	if (chat.sending.value || id === activeThreadId.value || !props.showThreadList) {
+		return;
+	}
+	const threadStore = await getThreadStore();
+	const index = await threadStore.selectThread(id);
+	threads.value = index.threads;
+	activeThreadId.value = index.activeThreadId;
+	await chat.load();
+}
+
+async function handleRenameThread(id: string, title: string): Promise<void> {
+	if (!props.showThreadList) {
+		return;
+	}
+	const threadStore = await getThreadStore();
+	const index = await threadStore.renameThread(id, title);
+	threads.value = index.threads;
+}
+
+async function handleDeleteThread(id: string): Promise<void> {
+	if (chat.sending.value || !props.showThreadList) {
+		return;
+	}
+	const threadStore = await getThreadStore();
+	const index = await threadStore.deleteThread(id);
+	threads.value = index.threads;
+	activeThreadId.value = index.activeThreadId;
+	await chat.load();
+}
+
+function openSystemPromptModal(): void {
+	systemPromptDraft.value = activeThread.value?.systemPrompt ?? '';
+	showSystemPromptModal.value = true;
+}
+
+async function saveSystemPrompt(): Promise<void> {
+	if (!activeThreadId.value) {
+		showSystemPromptModal.value = false;
+		return;
+	}
+	const threadStore = await getThreadStore();
+	const index = await threadStore.updateSystemPrompt(
+		activeThreadId.value,
+		systemPromptDraft.value,
+	);
+	threads.value = index.threads;
+	showSystemPromptModal.value = false;
+}
+
+async function handleAddInBrowser(model: string): Promise<void> {
+	await appState.addIntegration({
+		id: 'in-browser',
+		backend: 'in-browser',
+		base_url: '',
+		api_key_ref: '',
+		model,
+		select: true,
+	});
+	showEasySetup.value = false;
+}
+
+onMounted(() => {
+	void chat.load();
+});
+</script>
+
+<template>
+	<div class="ai-chat-workspace">
+		<UiPageHeader
+			v-if="showHeader"
+			icon="ai"
+			:title="title"
+			:subtitle="subtitle"
+			:actions="headerActions"
+		/>
+
+		<UiBanner
+			v-if="showSetupBanner && !hasConfiguredModel"
+			variant="warning"
+			message="No AI model is selected yet. Configure a provider or local model to start chatting."
+		>
+			<UiButton
+				variant="secondary"
+				size="xs"
+				icon="generate"
+				label="Easy AI Setup"
+				@click="showEasySetup = true"
+			/>
+		</UiBanner>
+
+		<div class="chat-workspace-body">
+			<ChatThreadList
+				v-if="showThreadList && threadsOpen"
+				:threads="threads"
+				:active-thread-id="activeThreadId"
+				:disabled="chat.sending.value"
+				@create="() => void handleCreateThread()"
+				@select="(id) => void handleSelectThread(id)"
+				@rename="(id, title) => void handleRenameThread(id, title)"
+				@delete="(id) => void handleDeleteThread(id)"
+			/>
+
+			<div class="chat-container">
+				<ChatPanel
+					:messages="chat.messages.value"
+					:loading="chat.loading.value"
+					:sending="chat.sending.value"
+					:clearing="chat.clearing.value"
+					:error="chat.error.value"
+					:can-retry="canRetry && chat.canRetry.value"
+					:can-edit="canEdit && chat.canEdit.value"
+					:can-regenerate="canRegenerate && chat.canRegenerate.value"
+					:show-copy="showCopy"
+					:show-speak="showSpeak"
+					:show-header="true"
+					:title="showThreadList ? (activeThread?.title ?? panelTitle) : panelTitle"
+					:model-label="showModelBadge && !showModelPicker ? (appState.state.selectedModel || null) : null"
+					:placeholder="placeholder"
+					:empty-text="emptyText"
+					:starter-prompts="starterPrompts"
+					:voice="voice"
+					:fill-height="fillHeight"
+					@send="(text) => void chat.send(text)"
+					@stop="chat.stop()"
+					@retry="() => void chat.retry()"
+					@edit-message="(id, text) => void chat.editAndResend(id, text)"
+					@regenerate-from="(id) => void chat.regenerateFrom(id)"
+					@clear="() => void chat.clear()"
+				>
+					<template v-if="showModelPicker" #header-meta>
+						<div class="inline-model-picker">
+							<AiModelPicker
+								:integrations="appState.state.integrations"
+								:selected-integration-id="appState.state.selectedIntegrationId"
+								:selected-model="appState.state.selectedModel"
+								:models="appState.state.availableModels"
+								:models-loading="appState.state.modelsLoading"
+								:models-fallback-reason="appState.state.modelsFallbackReason"
+								:disabled="chat.sending.value"
+								placement="down"
+								aria-label="Active chat model"
+								:show-easy-setup="showSetupBanner"
+								@select-integration="(id) => void appState.selectIntegration(id)"
+								@select-model="(model) => void appState.setIntegrationModel(model)"
+								@refresh-models="() => void appState.refreshModels()"
+								@open-easy-setup="showEasySetup = true"
+							/>
+						</div>
+					</template>
+
+					<template v-if="showSystemPrompt && showThreadList" #header-actions>
+						<UiButton
+							:variant="activeThread?.systemPrompt ? 'secondary' : 'ghost'"
+							size="xs"
+							icon="cog"
+							:label="activeThread?.systemPrompt ? 'System Prompt (On)' : 'System Prompt'"
+							:disabled="chat.sending.value || chat.loading.value"
+							tooltip="Set a custom system prompt for this conversation"
+							@click="openSystemPromptModal"
+						/>
+					</template>
+				</ChatPanel>
+			</div>
+		</div>
+
+		<UiModal
+			v-if="showSystemPrompt && showThreadList"
+			:open="showSystemPromptModal"
+			title="Conversation System Prompt"
+			@close="showSystemPromptModal = false"
+		>
+			<div class="system-prompt-body">
+				<UiTextarea
+					v-model="systemPromptDraft"
+					label="System Instructions"
+					:rows="5"
+					placeholder="Optional instructions prepended to every request in this conversation..."
+				/>
+			</div>
+			<template #footer>
+				<UiButton
+					variant="ghost"
+					size="sm"
+					label="Clear"
+					@click="systemPromptDraft = ''"
+				/>
+				<UiButton
+					variant="ghost"
+					size="sm"
+					label="Cancel"
+					@click="showSystemPromptModal = false"
+				/>
+				<UiButton
+					variant="primary"
+					size="sm"
+					icon="save"
+					label="Save"
+					@click="void saveSystemPrompt()"
+				/>
+			</template>
+		</UiModal>
+
+		<EasyAiSetupModal
+			v-if="showSetupBanner || showModelPicker"
+			:open="showEasySetup"
+			:integrations="appState.state.integrations"
+			:selected-integration-id="appState.state.selectedIntegrationId"
+			:selected-model="appState.state.selectedModel"
+			@close="showEasySetup = false"
+			@select-integration="(id) => void appState.selectIntegration(id)"
+			@select-model="(model) => void appState.setIntegrationModel(model)"
+			@add-in-browser="(model) => void handleAddInBrowser(model)"
+		/>
+	</div>
+</template>
+
+<style scoped>
+.ai-chat-workspace {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-md);
+	width: 100%;
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.chat-workspace-body {
+	display: flex;
+	gap: var(--space-md);
+	flex: 1 1 auto;
+	min-height: 0;
+}
+
+.chat-container {
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.inline-model-picker {
+	min-width: 12rem;
+	max-width: 18rem;
+}
+
+.system-prompt-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+}
+
+@media (max-width: 768px) {
+	.chat-workspace-body {
+		flex-direction: column;
+	}
+}
+</style>

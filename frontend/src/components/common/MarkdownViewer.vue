@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 
@@ -13,6 +13,7 @@ const props = withDefaults(
 	},
 );
 
+const viewerRef = ref<HTMLElement | null>(null);
 const hasContent = computed(() => props.content.trim().length > 0);
 
 const sanitizedHtml = computed(() => {
@@ -22,13 +23,53 @@ const sanitizedHtml = computed(() => {
 	const rawHtml = marked.parse(props.content, { async: false, gfm: true }) as string;
 	return DOMPurify.sanitize(rawHtml);
 });
+
+function attachCodeCopyButtons(): void {
+	const root = viewerRef.value;
+	if (!root) {
+		return;
+	}
+	const blocks = root.querySelectorAll('pre');
+	for (const pre of blocks) {
+		if (pre.querySelector('.code-copy-btn')) {
+			continue;
+		}
+		const codeEl = pre.querySelector('code');
+		if (!codeEl) {
+			continue;
+		}
+		const btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = 'code-copy-btn';
+		btn.textContent = 'Copy';
+		btn.setAttribute('aria-label', 'Copy code block');
+		btn.addEventListener('click', () => {
+			const text = codeEl.textContent ?? '';
+			void navigator.clipboard?.writeText(text).then(() => {
+				btn.textContent = 'Copied';
+				window.setTimeout(() => {
+					btn.textContent = 'Copy';
+				}, 1500);
+			});
+		});
+		pre.appendChild(btn);
+	}
+}
+
+onMounted(() => {
+	void nextTick(attachCodeCopyButtons);
+});
+
+watch(sanitizedHtml, () => {
+	void nextTick(attachCodeCopyButtons);
+});
 </script>
 
 <template>
 	<div v-if="!hasContent" class="markdown-empty">
 		{{ emptyText }}
 	</div>
-	<div v-else class="markdown-viewer" v-html="sanitizedHtml" />
+	<div v-else ref="viewerRef" class="markdown-viewer" v-html="sanitizedHtml" />
 </template>
 
 <style scoped>
@@ -131,12 +172,39 @@ const sanitizedHtml = computed(() => {
 }
 
 .markdown-viewer :deep(pre) {
+	position: relative;
 	margin: 0.75rem 0;
 	padding: 0.85rem 1rem;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-md);
 	background: var(--code-bg);
 	overflow-x: auto;
+}
+
+.markdown-viewer :deep(.code-copy-btn) {
+	position: absolute;
+	top: 0.4rem;
+	right: 0.4rem;
+	padding: 0.15rem 0.45rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--bg);
+	color: var(--text);
+	font-family: var(--sans);
+	font-size: 0.72rem;
+	cursor: pointer;
+	opacity: 0;
+	transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.markdown-viewer :deep(pre:hover .code-copy-btn),
+.markdown-viewer :deep(.code-copy-btn:focus-visible) {
+	opacity: 1;
+}
+
+.markdown-viewer :deep(.code-copy-btn:hover) {
+	border-color: var(--accent);
+	color: var(--text-h);
 }
 
 .markdown-viewer :deep(pre code) {

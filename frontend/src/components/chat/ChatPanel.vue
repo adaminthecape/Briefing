@@ -4,6 +4,7 @@ import DeleteButton from '@/components/common/DeleteButton.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import ChatComposer from '@/components/chat/ChatComposer.vue';
 import ChatMessageList from '@/components/chat/ChatMessageList.vue';
+import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import type { ChatMessageItem } from '@/state/chatState.js';
 
@@ -15,6 +16,7 @@ withDefaults(
 		clearing?: boolean;
 		error?: string | null;
 		title?: string;
+		modelLabel?: string | null;
 		showHeader?: boolean;
 		placeholder?: string;
 		emptyText?: string;
@@ -23,6 +25,11 @@ withDefaults(
 		showToolsToggle?: boolean;
 		toolsEnabled?: boolean;
 		canRetry?: boolean;
+		canEdit?: boolean;
+		canRegenerate?: boolean;
+		showCopy?: boolean;
+		showSpeak?: boolean;
+		starterPrompts?: readonly string[];
 	}>(),
 	{
 		loading: false,
@@ -30,6 +37,7 @@ withDefaults(
 		clearing: false,
 		error: null,
 		title: 'Chat',
+		modelLabel: null,
 		showHeader: true,
 		placeholder: undefined,
 		emptyText: undefined,
@@ -38,13 +46,21 @@ withDefaults(
 		showToolsToggle: false,
 		toolsEnabled: false,
 		canRetry: false,
+		canEdit: false,
+		canRegenerate: false,
+		showCopy: true,
+		showSpeak: true,
+		starterPrompts: () => [],
 	},
 );
 
 const emit = defineEmits<{
 	send: [message: string];
+	stop: [];
 	retry: [];
 	clear: [];
+	editMessage: [id: string, text: string];
+	regenerateFrom: [id: string];
 	'update:toolsEnabled': [enabled: boolean];
 }>();
 </script>
@@ -52,8 +68,13 @@ const emit = defineEmits<{
 <template>
 	<div class="chat-panel">
 		<div v-if="showHeader" class="chat-panel-header">
-			<span class="chat-panel-title">{{ title }}</span>
+			<div class="chat-panel-title-wrap">
+				<span class="chat-panel-title">{{ title }}</span>
+				<UiBadge v-if="modelLabel" class="chat-model-badge">{{ modelLabel }}</UiBadge>
+				<slot name="header-meta" />
+			</div>
 			<div class="chat-panel-actions">
+				<slot name="header-actions" />
 				<UiButton
 					v-if="showToolsToggle"
 					:variant="toolsEnabled ? 'secondary' : 'ghost'"
@@ -93,7 +114,21 @@ const emit = defineEmits<{
 
 		<ErrorBanner :message="error" />
 
-		<ChatMessageList :messages="messages" :loading="loading" :empty-text="emptyText" :fill-height="fillHeight" />
+		<ChatMessageList
+			:messages="messages"
+			:loading="loading"
+			:empty-text="emptyText"
+			:fill-height="fillHeight"
+			:can-edit="canEdit"
+			:can-regenerate="canRegenerate"
+			:show-copy="showCopy"
+			:show-speak="showSpeak"
+			:disabled="sending || clearing || loading"
+			:starter-prompts="starterPrompts"
+			@edit-message="(id, text) => emit('editMessage', id, text)"
+			@regenerate-from="(id) => emit('regenerateFrom', id)"
+			@select-prompt="(prompt) => emit('send', prompt)"
+		/>
 
 		<ChatComposer
 			:disabled="loading || clearing"
@@ -101,6 +136,7 @@ const emit = defineEmits<{
 			:placeholder="placeholder"
 			:voice="voice"
 			@send="emit('send', $event)"
+			@stop="emit('stop')"
 		/>
 	</div>
 </template>
@@ -119,6 +155,15 @@ const emit = defineEmits<{
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+
+.chat-panel-title-wrap {
+	display: flex;
+	align-items: center;
+	gap: var(--space-xs);
+	min-width: 0;
+	flex-wrap: wrap;
 }
 
 .chat-panel-title {
@@ -127,9 +172,14 @@ const emit = defineEmits<{
 	color: var(--text-h);
 }
 
+.chat-model-badge {
+	font-family: var(--mono);
+}
+
 .chat-panel-actions {
 	display: flex;
 	align-items: center;
 	gap: var(--space-xs);
+	flex-wrap: wrap;
 }
 </style>

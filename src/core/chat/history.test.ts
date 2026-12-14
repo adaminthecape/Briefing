@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DirEntry, FileSystemInterface } from '../ports.js';
 import { ChatHistoryStore } from './history.js';
+import { ChatThreadStore } from './threads.js';
 
 function createMemoryFs(): FileSystemInterface {
 	const files = new Map<string, string>();
@@ -74,5 +75,61 @@ describe('ChatHistoryStore', () => {
 
 		await store.clear();
 		expect(await store.load()).toEqual([]);
+	});
+
+	it('truncates and edits user turns cleanly', async () => {
+		const fs = createMemoryFs();
+		const store = new ChatHistoryStore(fs);
+
+		await store.save([
+			{ role: 'user', text: 'First', created_at: '2026-12-14T00:00:00Z' },
+			{
+				role: 'assistant',
+				text: 'Reply 1',
+				reasoning: 'Thought 1',
+				model: 'gpt-4o',
+				created_at: '2026-12-14T00:00:01Z',
+			},
+			{ role: 'user', text: 'Second', created_at: '2026-12-14T00:00:02Z' },
+		]);
+
+		const edited = await store.editUserTurnAndTruncate(0, 'First edited', '2026-12-14T00:00:03Z');
+		expect(edited).toEqual([
+			{ role: 'user', text: 'First edited', created_at: '2026-12-14T00:00:03Z' },
+		]);
+	});
+});
+
+describe('ChatThreadStore', () => {
+	it('migrates legacy history, creates, renames, touches, and deletes threads', async () => {
+		const fs = createMemoryFs();
+		const legacy = new ChatHistoryStore(fs);
+		await legacy.appendTurn({
+			role: 'user',
+			text: 'Legacy question about architecture',
+			created_at: '2026-12-14T00:00:00Z',
+		});
+
+		const threads = new ChatThreadStore(fs);
+		const initial = await threads.loadIndex();
+		expect(initial.threads).toHaveLength(1);
+		expect(initial.threads[0].title).toBe('Legacy question about architecture');
+
+		const migratedTurns = await threads.getHistoryStore(initial.activeThreadId).load();
+		expect(migratedTurns).toHaveLength(1);
+
+		const withSecond = await threads.createThread();
+		expect(withSecond.threads).toHaveLength(2);
+		expect(withSecond.activeThreadId).toBe(withSecond.threads[0].id);
+
+		const touched = await threads.touchThread(withSecond.activeThreadId, 'Explain WebGPU');
+		expect(touched.threads[0].title).toBe('Explain WebGPU');
+
+		const renamed = await threads.renameThread(withSecond.activeThreadId, 'WebGPU Notes');
+		expect(renamed.threads[0].title).toBe('WebGPU Notes');
+
+		const afterDelete = await threads.deleteThread(withSecond.activeThreadId);
+		expect(afterDelete.threads).toHaveLength(1);
+		expect(afterDelete.activeThreadId).toBe(initial.threads[0].id);
 	});
 });

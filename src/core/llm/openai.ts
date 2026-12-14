@@ -1,5 +1,5 @@
 import OpenAI, { APIConnectionError, APIConnectionTimeoutError, APIError } from 'openai';
-import { PipelineError, errorCode } from '../utils/errors.js';
+import { PipelineError, createAbortError, errorCode, isAbortError } from '../utils/errors.js';
 import type { ThinkingLevel } from './thinking.js';
 import type { LlmBackend } from './backend.js';
 import {
@@ -42,6 +42,10 @@ export interface ChatRequest {
 	thinking?: ThinkingLevel;
 	/** Receives each text fragment as it streams in. The returned promise still resolves with the full reply. */
 	onContentDelta?: (text: string) => void;
+	/** Receives each reasoning fragment as it streams in, when the provider streams reasoning. */
+	onReasoningDelta?: (text: string) => void;
+	/** Optional signal to cancel the in-flight request. */
+	signal?: AbortSignal;
 }
 
 export interface ChatReply {
@@ -92,24 +96,38 @@ export async function listProviderModels(request: ModelListRequest): Promise<str
 
 /** Sends one streaming chat request to an OpenAI-compatible endpoint and resolves with the full reply. */
 export async function chat(request: ChatRequest): Promise<ChatReply> {
+	if (request.signal?.aborted) {
+		throw createAbortError();
+	}
 	const client = createClient(request);
 
 	try {
-		const stream = await client.chat.completions.create({
-			model: request.model,
-			messages: request.messages.map(toWireMessage),
-			stream: true,
-			stream_options: { include_usage: true },
-			...(request.tools.length > 0 ? {
-				tools: request.tools.map(toWireTool),
-				tool_choice: 'required'
-			} : {}),
-			...(request.thinking === undefined
-				? {}
-				: { reasoning_effort: toReasoningEffort(request.thinking) }),
-		});
-		return await readChatStream(stream, request.onContentDelta);
+		const stream = await client.chat.completions.create(
+			{
+				model: request.model,
+				messages: request.messages.map(toWireMessage),
+				stream: true,
+				stream_options: { include_usage: true },
+				...(request.tools.length > 0 ? {
+					tools: request.tools.map(toWireTool),
+					tool_choice: 'required'
+				} : {}),
+				...(request.thinking === undefined
+					? {}
+					: { reasoning_effort: toReasoningEffort(request.thinking) }),
+			},
+			request.signal ? { signal: request.signal } : undefined,
+		);
+		return await readChatStream(
+			stream,
+			request.onContentDelta,
+			request.onReasoningDelta,
+			request.signal,
+		);
 	} catch (err) {
+		if (request.signal?.aborted || isAbortError(err)) {
+			throw createAbortError();
+		}
 		throw err instanceof PipelineError ? err : toPipelineError(err, request);
 	}
 }
@@ -121,6 +139,8 @@ export async function chat(request: ChatRequest): Promise<ChatReply> {
 export async function readChatStream(
 	chunks: AsyncIterable<WireChunk>,
 	onContentDelta?: (text: string) => void,
+	onReasoningDelta?: (text: string) => void,
+	signal?: AbortSignal,
 ): Promise<ChatReply> {
 	let content = '';
 	let reasoning: string | null = null;
@@ -130,6 +150,9 @@ export async function readChatStream(
 	const streamFilter = createInlineToolCallStreamFilter(onContentDelta);
 
 	for await (const chunk of chunks) {
+		if (signal?.aborted) {
+			throw createAbortError();
+		}
 		if (chunk.usage) {
 			reasoningTokens = chunk.usage.completion_tokens_details?.reasoning_tokens ?? null;
 		}
@@ -144,6 +167,7 @@ export async function readChatStream(
 		}
 		if ('reasoning' in delta && typeof delta.reasoning === 'string' && delta.reasoning !== '') {
 			reasoning = (reasoning ?? '') + delta.reasoning;
+			onReasoningDelta?.(delta.reasoning);
 		}
 		for (const fragment of delta.tool_calls ?? []) {
 			const partial = partials.get(fragment.index) ?? { id: '', name: '', arguments: '' };

@@ -1,3 +1,4 @@
+import { createAbortError } from '../../utils/errors.js';
 import type {
 	ChatReply,
 	ChatRequest,
@@ -61,10 +62,13 @@ export class LocalLlmClient implements LlmClient {
 	constructor(private readonly runtime: LocalModelRuntime) {}
 
 	async chat(request: ChatRequest): Promise<ChatReply> {
+		if (request.signal?.aborted) {
+			throw createAbortError();
+		}
 		const useTools = request.tools.length > 0;
 		const allowed = request.tools.map((tool) => tool.name);
 		let emitted = '';
-		const generated = await this.runtime.generate({
+		const generatePromise = this.runtime.generate({
 			modelId: request.model,
 			messages: toLocalMessages(request.messages, request.tools),
 			tools: request.tools,
@@ -72,7 +76,7 @@ export class LocalLlmClient implements LlmClient {
 			gate: useTools ? toolValueGate(allowed) : null,
 			maxNewTokens: LOCAL_MAX_NEW_TOKENS,
 			onText: (text) => {
-				if (!request.onContentDelta) return;
+				if (request.signal?.aborted || !request.onContentDelta) return;
 				const reply = useTools ? partialReplyText(text) : text;
 				if (reply.length > emitted.length) {
 					request.onContentDelta(reply.slice(emitted.length));
@@ -80,6 +84,22 @@ export class LocalLlmClient implements LlmClient {
 				}
 			},
 		});
+		const generated = request.signal
+			? await new Promise<string>((resolve, reject) => {
+					const onAbort = () => reject(createAbortError());
+					request.signal!.addEventListener('abort', onAbort, { once: true });
+					generatePromise.then(
+						(val) => {
+							request.signal!.removeEventListener('abort', onAbort);
+							resolve(val);
+						},
+						(err) => {
+							request.signal!.removeEventListener('abort', onAbort);
+							reject(err);
+						},
+					);
+				})
+			: await generatePromise;
 		if (!useTools) {
 			return { content: generated.trim(), toolCalls: [] };
 		}

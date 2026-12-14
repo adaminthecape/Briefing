@@ -28,6 +28,22 @@ export function formatZodIssues(error: ZodError): string {
 		.join('; ');
 }
 
+export function isAbortError(err: unknown): boolean {
+	if (err instanceof Error && err.name === 'AbortError') {
+		return true;
+	}
+	if (typeof err === 'object' && err !== null && 'name' in err && (err as { name?: unknown }).name === 'AbortError') {
+		return true;
+	}
+	return false;
+}
+
+export function createAbortError(message = 'The operation was aborted.'): Error {
+	const err = new Error(message);
+	err.name = 'AbortError';
+	return err;
+}
+
 export function errorCode(err: unknown): string | undefined {
 	if (err instanceof Error && 'code' in err && typeof err.code === 'string') {
 		return err.code;

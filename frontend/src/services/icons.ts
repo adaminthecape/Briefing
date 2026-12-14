@@ -18,6 +18,8 @@ import {
 	faClock,
 	faCloud,
 	faCog,
+	faComments,
+	faCopy,
 	faCrosshairs,
 	faCubes,
 	faFileLines,
@@ -67,6 +69,8 @@ library.add(
 	faClock,
 	faCloud,
 	faCog,
+	faComments,
+	faCopy,
 	faCrosshairs,
 	faCubes,
 	faFileLines,
@@ -115,6 +119,8 @@ export type AppIconName =
 	| 'folder'
 	| 'folder-open'
 	| 'category'
+	| 'chat'
+	| 'copy'
 	| 'task'
 	| 'workspace'
 	| 'mic'
@@ -157,6 +163,8 @@ const ICON_MAP: Record<AppIconName, [string, string]> = {
 	folder: ['fas', 'folder'],
 	'folder-open': ['fas', 'folder-open'],
 	category: ['fas', 'boxes-stacked'],
+	chat: ['fas', 'comments'],
+	copy: ['fas', 'copy'],
 	task: ['fas', 'crosshairs'],
 	workspace: ['fas', 'cubes'],
 	mic: ['fas', 'microphone'],

@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { ChatReply, ChatRequest, LlmClient, ModelListRequest } from '../../core/llm/openai.js';
-import { AppError } from '../../core/utils/errors.js';
+import { AppError, createAbortError, isAbortError } from '../../core/utils/errors.js';
 
 /** Payload of the `llm:delta` event emitted by the Rust `llm_chat` command. */
 interface LlmDeltaEvent {
@@ -20,20 +20,24 @@ export class TauriLlmClient implements LlmClient {
 		if (!request.apiKeyRef) {
 			throw new AppError('Missing API key reference for AI integration.', 'invalid');
 		}
+		if (request.signal?.aborted) {
+			throw createAbortError();
+		}
 
 		const onContentDelta = request.onContentDelta;
 		const streamId = onContentDelta ? crypto.randomUUID() : null;
 		let settled = false;
 		let unlisten: UnlistenFn | null = null;
+		let onAbort: (() => void) | null = null;
 		try {
 			if (onContentDelta && streamId) {
 				unlisten = await listen<LlmDeltaEvent>(LLM_DELTA_EVENT, (event) => {
-					if (!settled && event.payload.streamId === streamId) {
+					if (!settled && !request.signal?.aborted && event.payload.streamId === streamId) {
 						onContentDelta(event.payload.text);
 					}
 				});
 			}
-			return await invoke<ChatReply>('llm_chat', {
+			const invokePromise = invoke<ChatReply>('llm_chat', {
 				request: {
 					baseUrl: request.baseUrl,
 					apiKeyRef: request.apiKeyRef,
@@ -45,11 +49,28 @@ export class TauriLlmClient implements LlmClient {
 					streamId,
 				},
 			});
+			if (!request.signal) {
+				return await invokePromise;
+			}
+			return await new Promise<ChatReply>((resolve, reject) => {
+				onAbort = () => {
+					settled = true;
+					reject(createAbortError());
+				};
+				request.signal!.addEventListener('abort', onAbort, { once: true });
+				invokePromise.then(resolve, reject);
+			});
 		} catch (err) {
+			if (request.signal?.aborted || isAbortError(err)) {
+				throw createAbortError();
+			}
 			const message = err instanceof Error ? err.message : String(err);
 			throw new AppError(message);
 		} finally {
 			settled = true;
+			if (onAbort && request.signal) {
+				request.signal.removeEventListener('abort', onAbort);
+			}
 			unlisten?.();
 		}
 	}

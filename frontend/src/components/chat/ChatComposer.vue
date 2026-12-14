@@ -20,6 +20,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
 	send: [message: string];
+	stop: [];
 }>();
 
 const draft = ref('');
@@ -35,6 +36,11 @@ function handleSubmit(): void {
 }
 
 function handleKeydown(event: KeyboardEvent): void {
+	if (event.key === 'Escape' && props.sending) {
+		event.preventDefault();
+		emit('stop');
+		return;
+	}
 	if (event.key === 'Enter' && !event.shiftKey) {
 		event.preventDefault();
 		handleSubmit();
@@ -48,21 +54,33 @@ function handleKeydown(event: KeyboardEvent): void {
 			v-model="draft"
 			class="composer-input-wrap"
 			:rows="2"
-			:placeholder="placeholder"
-			:disabled="disabled || sending"
+			:placeholder="sending ? 'Generating response... (you can keep typing)' : placeholder"
+			:disabled="disabled"
 			:voice="voice"
 			aria-label="Chat message"
 			@keydown="handleKeydown"
 		/>
 		<UiButton
+			v-if="sending"
+			type="button"
+			variant="danger"
+			size="sm"
+			icon="stop"
+			label="Stop"
+			tooltip="Stop generating (Esc)"
+			class="composer-action"
+			@click="emit('stop')"
+		/>
+		<UiButton
+			v-else
 			type="submit"
 			variant="primary"
 			size="sm"
 			icon="send"
-			:label="sending ? 'Sending...' : 'Send'"
+			label="Send"
 			:disabled="!canSend"
 			tooltip="Send message (Enter)"
-			class="composer-send"
+			class="composer-action"
 		/>
 	</form>
 </template>
@@ -71,7 +89,7 @@ function handleKeydown(event: KeyboardEvent): void {
 .chat-composer {
 	display: flex;
 	align-items: flex-end;
-	gap: 0.5rem;
+	gap: var(--space-sm);
 }
 
 .composer-input-wrap {
@@ -84,28 +102,7 @@ function handleKeydown(event: KeyboardEvent): void {
 	max-height: 140px;
 }
 
-.composer-send {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35rem;
-	padding: 0.5rem 0.9rem;
-	border-radius: var(--radius-md);
-	border: 1px solid var(--accent-border);
-	background: var(--accent-bg);
-	color: var(--text-h);
-	font: inherit;
-	font-size: 0.88rem;
-	font-weight: 500;
-	cursor: pointer;
+.composer-action {
 	flex-shrink: 0;
-}
-
-.composer-send:hover:not(:disabled) {
-	border-color: var(--accent);
-}
-
-.composer-send:disabled {
-	opacity: 0.5;
-	cursor: not-allowed;
 }
 </style>

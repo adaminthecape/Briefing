@@ -17,6 +17,8 @@ export type StoredChatToolCall = z.infer<typeof StoredChatToolCallSchema>;
 export const StoredChatTurnSchema = z.object({
 	role: z.enum(['user', 'assistant']),
 	text: z.string(),
+	reasoning: z.string().optional(),
+	model: z.string().optional(),
 	tools: z.array(StoredChatToolCallSchema).optional(),
 	created_at: z.string().min(1),
 });
@@ -63,7 +65,8 @@ export class ChatHistoryStore {
 				'invalid',
 			);
 		}
-		await this.fs.ensureDirectory(CHAT_HISTORY_DIR);
+		const dir = this.key.includes('/') ? this.key.slice(0, this.key.lastIndexOf('/')) : CHAT_HISTORY_DIR;
+		await this.fs.ensureDirectory(dir);
 		await this.fs.writeText(this.key, JSON.stringify(parsed.data, null, 2));
 		return parsed.data.turns;
 	}
@@ -80,6 +83,26 @@ export class ChatHistoryStore {
 			turns.pop();
 		}
 		return this.save(turns);
+	}
+
+	async truncateFrom(index: number): Promise<StoredChatTurn[]> {
+		const turns = await this.load();
+		const bounded = Math.max(0, Math.min(index, turns.length));
+		return this.save(turns.slice(0, bounded));
+	}
+
+	async editUserTurnAndTruncate(index: number, newText: string, createdAt: string): Promise<StoredChatTurn[]> {
+		const turns = await this.load();
+		if (index < 0 || index >= turns.length) {
+			throw new AppError(`Chat turn index ${index} is out of range.`, 'invalid');
+		}
+		const kept = turns.slice(0, index);
+		kept.push({
+			role: 'user',
+			text: newText,
+			created_at: createdAt,
+		});
+		return this.save(kept);
 	}
 
 	async clear(): Promise<void> {
