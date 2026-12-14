@@ -55,9 +55,7 @@ const emit = defineEmits<{
 
 const navItems: readonly { id: ActiveView; label: string; icon: AppIconName }[] = [
 	{ id: 'briefing', label: 'Audio Briefing', icon: 'volume-high' },
-	{ id: 'home', label: 'Home', icon: 'file' },
 	{ id: 'chat', label: 'AI Chat', icon: 'ai' },
-	{ id: 'voice-test', label: 'Voice Test', icon: 'volume-high' },
 ];
 </script>
 

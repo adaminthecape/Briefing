@@ -1,102 +1,40 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import { APP_META } from '@/config/appMeta.js';
 import type { ActiveView } from '@/state/navigationState.js';
-import UiBadge from '@/components/ui/UiBadge.vue';
-import UiBanner from '@/components/ui/UiBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
 import UiHeading from '@/components/ui/UiHeading.vue';
 import UiPageHeader from '@/components/ui/UiPageHeader.vue';
 
-const props = defineProps<{
-	selectedIntegrationId: string | null;
-	selectedModel: string;
-}>();
-
 const emit = defineEmits<{
 	navigate: [view: ActiveView];
 }>();
-
-const hasModelConfigured = computed(() => Boolean(props.selectedModel?.trim()));
-const noModelMessage = computed(() =>
-	hasModelConfigured.value
-		? null
-		: `No AI model is currently selected${
-				props.selectedIntegrationId ? ` for ${props.selectedIntegrationId}` : ''
-			}. Choose a model from the sidebar or configure an integration in Settings.`,
-);
-
-interface QuickActionCard {
-	view: ActiveView;
-	title: string;
-	description: string;
-	buttonLabel: string;
-	icon: 'ai' | 'volume-high' | 'cog';
-}
-
-const QUICK_ACTIONS: QuickActionCard[] = [
-	{
-		view: 'chat',
-		title: 'AI Chat',
-		description: 'Converse with your configured local WebGPU or OpenAI-compatible model.',
-		buttonLabel: 'Open AI Chat',
-		icon: 'ai',
-	},
-	{
-		view: 'voice-test',
-		title: 'Voice Test',
-		description: 'Test speech-to-text transcription and text-to-speech voice playback.',
-		buttonLabel: 'Open Voice Test',
-		icon: 'volume-high',
-	},
-	{
-		view: 'settings',
-		title: 'Settings & Theme',
-		description: 'Configure AI integrations, theme tokens, speech pipelines, and sync.',
-		buttonLabel: 'Open Settings',
-		icon: 'cog',
-	},
-];
 </script>
 
 <template>
 	<main class="home-view">
 		<UiPageHeader
 			:title="APP_META.name"
-			subtitle="Local-first audio briefing workspace with AI chat, neural speech, and live theming."
-		>
-			<template #actions>
-				<UiBadge :variant="hasModelConfigured ? 'accent' : 'default'">
-					{{ hasModelConfigured ? `Model: ${selectedModel}` : 'No model selected' }}
-				</UiBadge>
-			</template>
-		</UiPageHeader>
+			subtitle="Local-first audio briefing workspace."
+		/>
 
-		<UiBanner :message="noModelMessage" variant="info" />
-
-		<section class="quick-actions-grid" aria-label="Workspace features">
-			<UiCard
-				v-for="item in QUICK_ACTIONS"
-				:key="item.view"
-				padding="sm"
-				class="quick-action-card"
-			>
-				<div class="card-body">
-					<UiHeading :level="3">{{ item.title }}</UiHeading>
-					<p class="card-description">{{ item.description }}</p>
-				</div>
-				<div class="card-footer">
-					<UiButton
-						variant="secondary"
-						size="sm"
-						:icon="item.icon"
-						:label="item.buttonLabel"
-						@click="emit('navigate', item.view)"
-					/>
-				</div>
-			</UiCard>
-		</section>
+		<UiCard padding="md" class="home-stub-card">
+			<div class="card-body">
+				<UiHeading :level="3">Theme Settings</UiHeading>
+				<p class="card-description">
+					Customize colors, typography, spacing, and saved themes.
+				</p>
+			</div>
+			<div class="card-footer">
+				<UiButton
+					variant="secondary"
+					size="sm"
+					icon="palette"
+					label="Open Theme Settings"
+					@click="emit('navigate', 'settings')"
+				/>
+			</div>
+		</UiCard>
 	</main>
 </template>
 
@@ -112,17 +50,11 @@ const QUICK_ACTIONS: QuickActionCard[] = [
 	box-sizing: border-box;
 }
 
-.quick-actions-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-	gap: var(--space-sm);
-}
-
-.quick-action-card {
+.home-stub-card {
 	display: flex;
 	flex-direction: column;
-	justify-content: space-between;
 	gap: var(--space-sm);
+	max-width: 420px;
 }
 
 .card-body {

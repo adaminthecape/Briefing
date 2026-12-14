@@ -193,8 +193,6 @@ onMounted(() => {
 		<BriefingView v-if="activeView === 'briefing'" />
 		<HomeView
 			v-else-if="activeView === 'home'"
-			:selected-integration-id="appState.selectedIntegrationId"
-			:selected-model="appState.selectedModel"
 			@navigate="handleNavigate"
 		/>
 		<ChatView v-else-if="activeView === 'chat'" />

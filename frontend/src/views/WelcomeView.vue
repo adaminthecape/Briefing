@@ -65,22 +65,7 @@ const HIGHLIGHTS: WelcomeHighlight[] = [
 				</p>
 			</header>
 
-			<div class="welcome-highlights">
-				<UiCard
-					v-for="item in HIGHLIGHTS"
-					:key="item.title"
-					padding="md"
-					class="highlight-card"
-				>
-					<div class="highlight-icon">
-						<AppIcon :name="item.icon" />
-					</div>
-					<UiHeading :level="3" align="center">{{ item.title }}</UiHeading>
-					<p class="highlight-description">{{ item.description }}</p>
-				</UiCard>
-			</div>
-
-			<footer class="welcome-cta">
+			<div class="welcome-cta">
 				<div class="welcome-cta-actions">
 					<UiButton
 						variant="primary"
@@ -100,19 +85,37 @@ const HIGHLIGHTS: WelcomeHighlight[] = [
 						Don't Show Again
 					</UiButton>
 				</div>
+
+				<div class="welcome-theme-bar">
+					<span class="welcome-theme-label">
+						<AppIcon name="palette" class="welcome-theme-icon" aria-hidden="true" />
+						<span>Theme</span>
+					</span>
+					<ThemeDropdown aria-label="Choose appearance theme" align="right" />
+				</div>
+			</div>
+
+			<div class="welcome-highlights">
+				<UiCard
+					v-for="item in HIGHLIGHTS"
+					:key="item.title"
+					padding="md"
+					class="highlight-card"
+				>
+					<div class="highlight-icon">
+						<AppIcon :name="item.icon" />
+					</div>
+					<UiHeading :level="3" align="center">{{ item.title }}</UiHeading>
+					<p class="highlight-description">{{ item.description }}</p>
+				</UiCard>
+			</div>
+
+			<footer class="welcome-footer">
 				<p class="welcome-note">
 					Includes sample articles ready to play immediately. Choose a local WebGPU model
 					or connect your preferred AI provider anytime in Settings.
 				</p>
 			</footer>
-
-			<div class="welcome-theme-bar">
-				<span class="welcome-theme-label">
-					<AppIcon name="palette" class="welcome-theme-icon" aria-hidden="true" />
-					<span>Theme</span>
-				</span>
-				<ThemeDropdown aria-label="Choose appearance theme" align="right" />
-			</div>
 		</section>
 	</main>
 </template>
@@ -225,7 +228,11 @@ const HIGHLIGHTS: WelcomeHighlight[] = [
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: var(--space-sm);
+	gap: var(--space-md);
+	text-align: center;
+}
+
+.welcome-footer {
 	text-align: center;
 }
 
