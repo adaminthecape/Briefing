@@ -2,9 +2,6 @@ import { readonly, ref } from 'vue';
 
 export type ActiveView =
 	| 'home'
-	| 'library'
-	| 'interview'
-	| 'scorecard'
 	| 'chat'
 	| 'voice-test'
 	| 'settings';

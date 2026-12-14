@@ -24,22 +24,22 @@ interface WelcomeHighlight {
 
 const HIGHLIGHTS: WelcomeHighlight[] = [
 	{
-		icon: 'bullseye',
-		title: 'Tailored Mock Interviews',
+		icon: 'ai',
+		title: 'Hybrid AI & Local Models',
 		description:
-			'Start from curated role templates or customize questions with your target job description and resume.',
+			'Chat and build with OpenAI-compatible providers or run private WebGPU inference directly in your browser.',
 	},
 	{
 		icon: 'mic',
-		title: 'Voice & Text Practice',
+		title: 'Voice & Speech Ready',
 		description:
-			'Respond naturally using speech-to-text and voice playback, or type your answers at your own pace.',
+			'Use built-in speech-to-text and text-to-speech pipelines across desktop and web targets.',
 	},
 	{
-		icon: 'check',
-		title: 'Structured Scorecards',
+		icon: 'cog',
+		title: 'Themeable & Local-First',
 		description:
-			'Review rubric-backed feedback, key strengths, and focused areas to improve—saved privately on your device.',
+			'Customize colours, typography, and spacing live, with local storage and optional end-to-end encrypted sync.',
 	},
 ];
 </script>
@@ -52,14 +52,13 @@ const HIGHLIGHTS: WelcomeHighlight[] = [
 				<div class="welcome-brand">
 					<img :src="logoSrc" :alt="logoAlt" class="welcome-logo" />
 				</div>
-				<UiBadge variant="accent">Local-First Interview Practice</UiBadge>
+				<UiBadge variant="accent">Local-First Application Starter</UiBadge>
 				<UiHeading id="welcome-heading" :level="1" align="center" class="welcome-title">
 					Welcome to {{ appName }}
 				</UiHeading>
 				<p class="welcome-subtitle">
-					Your private space to prepare for interviews with realistic mock sessions,
-					AI-assisted coaching, and structured feedback—all running locally-first on
-					your terms.
+					Your private, local-first workspace with hybrid AI, voice tools, live theming,
+					and optional encrypted sync—ready for whatever you build next.
 				</p>
 			</header>
 

@@ -12,7 +12,7 @@ export interface AppMetaConfig {
  * Update these values when customizing the base app for a new product.
  */
 export const APP_META: AppMetaConfig = {
-	name: 'Prepbench',
+	name: 'App Template',
 	logoSrc: `${import.meta.env.BASE_URL}favicon.svg`,
-	logoAlt: 'Prepbench logo',
+	logoAlt: 'App Template logo',
 };

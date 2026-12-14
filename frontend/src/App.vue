@@ -16,9 +16,6 @@ import { useThemeState } from '@/state/themeState.js';
 import { useWelcomeState } from '@/state/welcomeState.js';
 import ChatView from '@/views/ChatView.vue';
 import HomeView from '@/views/HomeView.vue';
-import InterviewView from '@/views/InterviewView.vue';
-import LibraryView from '@/views/LibraryView.vue';
-import ScorecardView from '@/views/ScorecardView.vue';
 import SettingsView from '@/views/SettingsView.vue';
 import VoiceModelTestView from '@/views/VoiceModelTestView.vue';
 import WelcomeView from '@/views/WelcomeView.vue';
@@ -50,9 +47,6 @@ const {
 
 const VIEW_LABELS: Record<ActiveView, { label: string; icon: BottomNavBreadcrumbItem['icon'] }> = {
 	home: { label: 'Home', icon: 'file' },
-	library: { label: 'Library', icon: 'folder-open' },
-	interview: { label: 'Mock Interview', icon: 'mic' },
-	scorecard: { label: 'Scorecard', icon: 'check' },
 	chat: { label: 'AI Chat', icon: 'ai' },
 	'voice-test': { label: 'Voice Test', icon: 'volume-high' },
 	settings: { label: 'Settings', icon: 'cog' },
@@ -183,12 +177,6 @@ onMounted(() => {
 			:selected-model="appState.selectedModel"
 			@navigate="handleNavigate"
 		/>
-		<LibraryView
-			v-else-if="activeView === 'library'"
-			:selected-model="appState.selectedModel"
-		/>
-		<InterviewView v-else-if="activeView === 'interview'" />
-		<ScorecardView v-else-if="activeView === 'scorecard'" />
 		<ChatView v-else-if="activeView === 'chat'" />
 		<VoiceModelTestView
 			v-else-if="activeView === 'voice-test'"

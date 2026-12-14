@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Prepbench",
+  "productName": "App Template",
   "version": "1.1.0",
 "identifier": "com.adam.agent-template",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Prepbench",
+        "title": "App Template",
 		"width": 1024,
 		"height": 800,
         "resizable": true,
