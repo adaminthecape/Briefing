@@ -1,6 +1,4 @@
-import { computed, reactive, readonly, ref } from 'vue';
-import { AppVoiceSettings } from '../../../src/core/config/app-config.js';
-import { isVoiceName } from '../../../src/core/speech/voices.js';
+import { computed, reactive, readonly, ref, watch } from 'vue';
 import { ArticleFetchError, extractArticleInDom } from '../../../src/browser/article/extractor.js';
 import {
 	BriefingStore,
@@ -15,12 +13,11 @@ import {
 import type { ChatMessage } from '../../../src/core/llm/openai.js';
 import {
 	BriefingTtsPlayer,
-	WEBSPEECH_VOICE_ID,
 	type PlaybackStatus,
 	type SpeechSegment,
 } from '../services/briefingPlayer.js';
-import { KOKORO_VOICES } from '../services/browserTts.js';
 import { getAppService } from '../services/tauriApp.js';
+import { initVoiceFromConfig, setSelectedVoice as setGlobalSelectedVoice, useVoiceState } from './voiceState.js';
 
 export type BriefingMode = 'briefing' | 'full';
 export type ExtractionStatus = 'idle' | 'fetching' | 'extracting' | 'blocked' | 'error';
@@ -38,22 +35,10 @@ const activeArticle = ref<BriefingRecord | null>(null);
 const activeArticleId = ref<string | null>(null);
 const activeMode = ref<BriefingMode>('briefing');
 const activeSectionIndex = ref<number>(0);
-const VOICE_STORAGE_KEY = 'briefing_tts_voice';
-
-function readStoredVoice(): string {
-	if (typeof localStorage === 'undefined') {
-		return KOKORO_VOICES[0].id;
-	}
-	const saved = localStorage.getItem(VOICE_STORAGE_KEY);
-	if (saved && (saved === WEBSPEECH_VOICE_ID || KOKORO_VOICES.some((v) => v.id === saved))) {
-		return saved;
-	}
-	return KOKORO_VOICES[0].id;
-}
+const { selectedVoice } = useVoiceState();
 
 const playbackStatus = ref<PlaybackStatus>('idle');
 const playbackRate = ref<number>(1.0);
-const selectedVoice = ref<string>(readStoredVoice());
 const ttsBusy = ref<boolean>(false);
 const ttsStatusLabel = ref<string | null>(null);
 const ttsProgress = ref<number | null>(null);
@@ -90,6 +75,9 @@ const player = new BriefingTtsPlayer({
 	},
 });
 player.setVoice(selectedVoice.value);
+watch(selectedVoice, (voiceId) => {
+	player.setVoice(voiceId);
+});
 
 export function isHttpUrl(input: string): boolean {
 	const trimmed = input.trim();
@@ -226,18 +214,7 @@ export async function initBriefings(): Promise<void> {
 			const store = await getStore();
 			await store.seedIfEmpty(createSampleBriefings());
 			await refreshArticleList(store);
-			if (typeof localStorage === 'undefined' || !localStorage.getItem(VOICE_STORAGE_KEY)) {
-				try {
-					const service = await getAppService();
-					const voiceSettings = AppVoiceSettings.voiceSettingsOf(await service.getAppConfig());
-					if (KOKORO_VOICES.some((v) => v.id === voiceSettings.speaker)) {
-						selectedVoice.value = voiceSettings.speaker;
-						player.setVoice(voiceSettings.speaker);
-					}
-				} catch {
-					// Ignore config read errors on startup
-				}
-			}
+			await initVoiceFromConfig();
 			if (!activeArticleId.value && articles.value.length > 0) {
 				await selectArticle(articles.value[0].id);
 			}
@@ -391,20 +368,8 @@ export function setPlaybackRate(rate: number): void {
 
 export function setSelectedVoice(voiceId: string): void {
 	ttsError.value = null;
-	selectedVoice.value = voiceId;
+	setGlobalSelectedVoice(voiceId);
 	player.setVoice(voiceId);
-	if (typeof localStorage !== 'undefined') {
-		localStorage.setItem(VOICE_STORAGE_KEY, voiceId);
-	}
-	if (isVoiceName(voiceId)) {
-		void getAppService()
-			.then((service) =>
-				service.updateAppConfig((cfg) => AppVoiceSettings.setVoiceSpeaker(cfg, voiceId)),
-			)
-			.catch(() => {
-				// Best-effort persistence to core config
-			});
-	}
 }
 
 export function dismissTtsError(): void {

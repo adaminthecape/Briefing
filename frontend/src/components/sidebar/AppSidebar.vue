@@ -2,10 +2,12 @@
 import type { Integration } from '@core/config/app-config.js';
 import type { ModelLoadStatus } from '@core/llm/local/model-load.js';
 import type { ActiveView } from '@/state/navigationState.js';
+import type { VoicePickerOption } from '@/state/voiceState.js';
 import { APP_META } from '@/config/appMeta.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import SidebarAiPicker from '@/components/sidebar/SidebarAiPicker.vue';
 import SidebarModelLoad from '@/components/sidebar/SidebarModelLoad.vue';
+import SidebarVoicePicker from '@/components/sidebar/SidebarVoicePicker.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiSidebarDrawer from '@/components/ui/UiSidebarDrawer.vue';
 import type { AppIconName } from '@/services/icons.js';
@@ -23,6 +25,8 @@ withDefaults(
 		modelsFallbackReason?: string | null;
 		aiSelectionDisabled?: boolean;
 		modelLoad?: ModelLoadStatus;
+		selectedVoice?: string;
+		voiceOptions?: readonly VoicePickerOption[];
 	}>(),
 	{
 		persistent: false,
@@ -33,6 +37,8 @@ withDefaults(
 		modelsLoading: false,
 		modelsFallbackReason: null,
 		aiSelectionDisabled: false,
+		selectedVoice: '',
+		voiceOptions: () => [],
 	},
 );
 
@@ -41,6 +47,7 @@ const emit = defineEmits<{
 	navigate: [view: ActiveView];
 	selectIntegration: [id: string];
 	selectModel: [model: string];
+	selectVoice: [voiceId: string];
 	refreshModels: [];
 	openEasySetup: [];
 }>();
@@ -84,6 +91,12 @@ const navItems: readonly { id: ActiveView; label: string; icon: AppIconName }[] 
 		<template #footer>
 			<div class="sidebar-footer">
 				<SidebarModelLoad v-if="modelLoad" :status="modelLoad" />
+				<SidebarVoicePicker
+					v-if="voiceOptions.length > 0"
+					:selected-voice="selectedVoice"
+					:options="voiceOptions"
+					@select-voice="(voiceId) => emit('selectVoice', voiceId)"
+				/>
 				<SidebarAiPicker
 					:integrations="integrations"
 					:selected-integration-id="selectedIntegrationId"

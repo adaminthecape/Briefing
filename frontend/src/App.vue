@@ -13,6 +13,7 @@ import { useNavigationHistory } from '@/state/navigationHistory.js';
 import { useNavigationState, type ActiveView } from '@/state/navigationState.js';
 import { useSidebarShellState } from '@/state/sidebarShellState.js';
 import { useThemeState } from '@/state/themeState.js';
+import { useVoiceState } from '@/state/voiceState.js';
 import { useWelcomeState } from '@/state/welcomeState.js';
 import BriefingView from '@/views/BriefingView.vue';
 import ChatView from '@/views/ChatView.vue';
@@ -39,6 +40,7 @@ const {
 	closeSidebar,
 } = useSidebarShellState();
 useThemeState();
+const { selectedVoice, voiceOptions, setSelectedVoice, initVoiceFromConfig } = useVoiceState();
 const { showWelcome, dismissWelcomeOnce, completeWelcome } = useWelcomeState();
 const {
 	isOpen: easySetupOpen,
@@ -139,6 +141,7 @@ watch(
 
 onMounted(() => {
 	void initializeAppState();
+	void initVoiceFromConfig();
 });
 </script>
 
@@ -165,10 +168,13 @@ onMounted(() => {
 				:models-fallback-reason="appState.modelsFallbackReason"
 				:ai-selection-disabled="appState.loading"
 				:model-load="appState.modelLoad"
+				:selected-voice="selectedVoice"
+				:voice-options="voiceOptions"
 				@close="closeSidebar"
 				@navigate="handleNavigate"
 				@select-integration="(id) => void selectIntegration(id)"
 				@select-model="(model) => void setIntegrationModel(model)"
+				@select-voice="setSelectedVoice"
 				@refresh-models="() => void refreshModels()"
 				@open-easy-setup="openEasySetup"
 			/>

@@ -5,8 +5,9 @@ import MarkdownViewer from '@/components/common/MarkdownViewer.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiTextarea from '@/components/ui/UiTextarea.vue';
-import { isTtsSupported, speakText, stopSpeaking } from '@/services/tts.js';
+import { isAnyTtsSupported, speakWithVoice, stopSpeaking } from '@/services/tts.js';
 import type { ChatMessageItem } from '@/state/chatState.js';
+import { useVoiceState } from '@/state/voiceState.js';
 
 const props = withDefaults(
 	defineProps<{
@@ -31,12 +32,13 @@ const emit = defineEmits<{
 	regenerate: [id: string];
 }>();
 
+const { selectedVoice } = useVoiceState();
 const showReasoning = ref(false);
 const copied = ref(false);
 const speaking = ref(false);
 const editing = ref(false);
 const editDraft = ref('');
-const ttsSupported = isTtsSupported();
+const ttsSupported = isAnyTtsSupported();
 
 let copyTimer: number | null = null;
 
@@ -86,7 +88,7 @@ async function handleToggleSpeak(): Promise<void> {
 		return;
 	}
 	try {
-		await speakText(props.message.text, {
+		await speakWithVoice(props.message.text, selectedVoice.value, {
 			onStart: () => {
 				speaking.value = true;
 			},
