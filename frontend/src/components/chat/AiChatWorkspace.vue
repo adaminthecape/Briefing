@@ -19,6 +19,7 @@ import {
 } from '@core/chat/index.js';
 import type { ChatMessage } from '@core/llm/openai.js';
 import { estimateTokenCount, summarizeLongText } from '@core/llm/text-trim.js';
+import { isAbortError } from '@core/utils/errors.js';
 import ChatArticleAttachmentBar from '@/components/chat/ChatArticleAttachmentBar.vue';
 import ChatPanel from '@/components/chat/ChatPanel.vue';
 import ChatThreadList from '@/components/chat/ChatThreadList.vue';
@@ -117,6 +118,7 @@ const pendingTrimArticle = ref<{
 	fullText: string;
 	tokens: number;
 } | null>(null);
+let trimAbortController: AbortController | null = null;
 let wideMediaQuery: MediaQueryList | null = null;
 let onWideMediaChange: ((event: MediaQueryListEvent) => void) | null = null;
 
@@ -411,9 +413,17 @@ function buildFallbackBriefingSummary(record: BriefingRecord): string {
 	return lines.join('\n');
 }
 
+function stopArticleTrimSummary(): void {
+	trimAbortController?.abort();
+}
+
 async function runArticleTrimSummary(): Promise<void> {
 	const pending = pendingTrimArticle.value;
 	if (!pending) return;
+
+	trimAbortController?.abort();
+	const abortController = new AbortController();
+	trimAbortController = abortController;
 
 	trimLoading.value = true;
 	trimError.value = null;
@@ -422,6 +432,9 @@ async function runArticleTrimSummary(): Promise<void> {
 	if (!hasConfiguredModel.value) {
 		trimSummary.value = buildFallbackBriefingSummary(pending.record);
 		trimLoading.value = false;
+		if (trimAbortController === abortController) {
+			trimAbortController = null;
+		}
 		return;
 	}
 
@@ -430,14 +443,24 @@ async function runArticleTrimSummary(): Promise<void> {
 		const summary = await summarizeLongText(service, pending.fullText, {
 			label: 'article',
 			maxTokens: MAX_CHAT_ARTICLE_TOKENS,
+			signal: abortController.signal,
 			onContentDelta: (delta) => {
 				trimSummary.value += delta;
 			},
 		});
 		trimSummary.value = summary;
 	} catch (err) {
+		if (abortController.signal.aborted || isAbortError(err)) {
+			if (!trimSummary.value.trim()) {
+				trimError.value = 'Summarization stopped.';
+			}
+			return;
+		}
 		trimError.value = err instanceof Error ? err.message : String(err);
 	} finally {
+		if (trimAbortController === abortController) {
+			trimAbortController = null;
+		}
 		trimLoading.value = false;
 	}
 }
@@ -521,6 +544,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+	trimAbortController?.abort();
+	trimAbortController = null;
 	if (wideMediaQuery && onWideMediaChange) {
 		wideMediaQuery.removeEventListener('change', onWideMediaChange);
 	}
@@ -696,6 +721,7 @@ onUnmounted(() => {
 			@confirm="() => void handleConfirmTrimmedArticle()"
 			@keep-original="() => void handleKeepFullArticle()"
 			@retry="() => void runArticleTrimSummary()"
+			@stop="stopArticleTrimSummary"
 		/>
 
 		<EasyAiSetupModal

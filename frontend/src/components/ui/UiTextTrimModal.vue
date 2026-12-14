@@ -22,6 +22,7 @@ const props = withDefaults(
 		summary: string;
 		confirmLabel?: string;
 		keepLabel?: string;
+		canStop?: boolean;
 	}>(),
 	{
 		title: 'Summarize Pasted Text',
@@ -31,6 +32,7 @@ const props = withDefaults(
 		maxTokens: DEFAULT_MAX_PASTE_TOKENS,
 		confirmLabel: 'Use Summary',
 		keepLabel: 'Keep Original',
+		canStop: true,
 	},
 );
 
@@ -39,6 +41,7 @@ const emit = defineEmits<{
 	confirm: [];
 	'keep-original': [];
 	retry: [];
+	stop: [];
 }>();
 
 const summaryTokens = computed(() => estimateTokenCount(props.summary));
@@ -92,6 +95,14 @@ const resolvedDescription = computed(
 		</div>
 
 		<template #footer>
+			<UiButton
+				v-if="loading && canStop"
+				variant="danger"
+				icon="stop"
+				@click="emit('stop')"
+			>
+				Stop
+			</UiButton>
 			<UiButton variant="ghost" :disabled="loading" @click="emit('keep-original')">
 				{{ keepLabel }}
 			</UiButton>

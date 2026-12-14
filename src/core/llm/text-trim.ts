@@ -9,6 +9,7 @@ export interface TextSummaryHost {
 		options?: {
 			systemPrompt?: string;
 			onContentDelta?: (delta: string) => void;
+			signal?: AbortSignal;
 		},
 	): Promise<{ reply: string }>;
 }
@@ -23,6 +24,7 @@ export interface SummarizeTextOptions {
 	/** Token threshold above which summarization runs (defaults to `DEFAULT_MAX_PASTE_TOKENS`). */
 	maxTokens?: number;
 	onContentDelta?: (delta: string) => void;
+	signal?: AbortSignal;
 }
 
 /**
@@ -77,6 +79,7 @@ export async function summarizeLongText(
 		{
 			systemPrompt,
 			onContentDelta: options.onContentDelta,
+			signal: options.signal,
 		},
 	);
 	const summary = result.reply.trim();
