@@ -12,9 +12,11 @@ const props = withDefaults(
 	defineProps<{
 		articles: readonly BriefingListItem[];
 		attachedArticle: AttachedChatArticle | null;
+		selectedArticleId?: string;
 		disabled?: boolean;
 	}>(),
 	{
+		selectedArticleId: undefined,
 		disabled: false,
 	},
 );
@@ -47,7 +49,7 @@ function handleSelectChange(value: string): void {
 
 		<div class="chat-attach-select-wrap">
 			<UiSelect
-				:model-value="attachedArticle?.id ?? ''"
+				:model-value="selectedArticleId ?? attachedArticle?.id ?? ''"
 				size="sm"
 				:disabled="disabled"
 				aria-label="Attach article to chat"

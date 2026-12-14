@@ -413,8 +413,15 @@ function buildFallbackBriefingSummary(record: BriefingRecord): string {
 	return lines.join('\n');
 }
 
-function stopArticleTrimSummary(): void {
+async function stopArticleTrimSummary(): Promise<void> {
 	trimAbortController?.abort();
+	trimAbortController = null;
+	trimModalOpen.value = false;
+	pendingTrimArticle.value = null;
+	trimLoading.value = false;
+	trimError.value = null;
+	trimSummary.value = '';
+	await persistAttachedArticle(undefined);
 }
 
 async function runArticleTrimSummary(): Promise<void> {
@@ -658,6 +665,7 @@ onUnmounted(() => {
 						<ChatArticleAttachmentBar
 							:articles="briefingArticles"
 							:attached-article="activeThread?.attachedArticle ?? null"
+							:selected-article-id="pendingTrimArticle?.record.id ?? activeThread?.attachedArticle?.id ?? ''"
 							:disabled="chat.sending.value || chat.loading.value"
 							@select-article="(id) => void handleSelectAttachedArticle(id)"
 							@detach="() => void persistAttachedArticle(undefined)"
@@ -721,7 +729,7 @@ onUnmounted(() => {
 			@confirm="() => void handleConfirmTrimmedArticle()"
 			@keep-original="() => void handleKeepFullArticle()"
 			@retry="() => void runArticleTrimSummary()"
-			@stop="stopArticleTrimSummary"
+			@stop="() => void stopArticleTrimSummary()"
 		/>
 
 		<EasyAiSetupModal
