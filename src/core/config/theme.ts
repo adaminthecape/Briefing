@@ -87,7 +87,7 @@ export interface ResolvedTheme {
 	spacing: ThemeSpacingScale;
 }
 
-export const DEFAULT_THEME_NAME = 'harbor';
+export const DEFAULT_THEME_NAME = 'slate';
 export const DEFAULT_RADIUS_PRESET: ThemeRadiusPreset = 'md';
 export const DEFAULT_FONT_FAMILY: ThemeFontFamily = 'system';
 export const DEFAULT_FONT_SIZE: ThemeFontSize = 'md';
