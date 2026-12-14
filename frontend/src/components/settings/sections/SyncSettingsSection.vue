@@ -95,7 +95,7 @@ function handleSave(): void {
 			<div class="header-row">
 				<UiHeading
 					:level="2"
-					subtitle="End-to-end encrypted multi-device sync via sync-server."
+					subtitle="End-to-end encrypted multi-device sync. Requires a sync-server setup."
 				>
 					Multi-Device Sync
 				</UiHeading>

@@ -24,7 +24,7 @@ export const APP_SETTINGS_CATEGORIES: readonly CategorizedNavItem[] = [
 	{
 		id: 'sync',
 		label: 'Sync',
-		description: 'Configure end-to-end encrypted multi-device sync via sync-server.',
+		description: 'Configure end-to-end encrypted multi-device sync. Requires a sync-server setup.',
 		icon: 'cloud',
 		keywords: ['sync', 'cloud', 'multi-device', 'encryption', 'server', 'backup'],
 	},
@@ -66,6 +66,13 @@ export const APP_SETTINGS_SEARCH_ITEMS: readonly CategorizedSearchItem[] = [
 		label: 'Add AI Integration',
 		description: 'Connect a new OpenAI-compatible AI provider.',
 		keywords: ['new', 'add', 'provider', 'endpoint'],
+	},
+	{
+		id: 'speech-voice-setup',
+		categoryId: 'speech',
+		label: 'Easy Voice Setup',
+		description: 'Preview and choose your default voice for spoken briefings and chat read-aloud.',
+		keywords: ['voice', 'tts', 'read aloud', 'kokoro', 'easy setup', 'speaker'],
 	},
 	{
 		id: 'speech-enable',

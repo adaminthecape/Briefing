@@ -22,6 +22,7 @@ import {
 	type NewIntegrationInput,
 } from '@/state/appState.js';
 import { openEasySetup } from '@/state/easySetupState.js';
+import { openEasyVoiceSetup } from '@/state/easyVoiceSetupState.js';
 import { useNavigationState } from '@/state/navigationState.js';
 import { useSidebarShellState } from '@/state/sidebarShellState.js';
 import { useSttState } from '@/state/sttState.js';
@@ -223,6 +224,7 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 				@reload="loadSttSettings"
 				@open-folder="openModelsFolder"
 				@toggle-test-record="handleToggleSttRecord"
+				@open-easy-voice-setup="openEasyVoiceSetup"
 			/>
 
 			<SyncSettingsSection

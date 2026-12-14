@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/components/common/AppIcon.vue';
+import ThemeDropdown from '@/components/theme/ThemeDropdown.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
@@ -104,6 +105,14 @@ const HIGHLIGHTS: WelcomeHighlight[] = [
 					or connect your preferred AI provider anytime in Settings.
 				</p>
 			</footer>
+
+			<div class="welcome-theme-bar">
+				<span class="welcome-theme-label">
+					<AppIcon name="palette" class="welcome-theme-icon" aria-hidden="true" />
+					<span>Theme</span>
+				</span>
+				<ThemeDropdown aria-label="Choose appearance theme" align="right" />
+			</div>
 		</section>
 	</main>
 </template>
@@ -236,6 +245,32 @@ const HIGHLIGHTS: WelcomeHighlight[] = [
 	margin: 0;
 	font-size: 0.82rem;
 	color: color-mix(in srgb, var(--text) 80%, transparent);
+}
+
+.welcome-theme-bar {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-sm) var(--space-md);
+	padding: var(--space-sm) var(--space-md);
+	border-radius: var(--radius-lg);
+	border: 1px solid var(--border);
+	background: var(--code-bg);
+}
+
+.welcome-theme-label {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-xs);
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--text-h);
+}
+
+.welcome-theme-icon {
+	color: var(--accent);
+	font-size: 0.9rem;
 }
 
 @media (max-width: 720px) {

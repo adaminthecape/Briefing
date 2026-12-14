@@ -55,15 +55,17 @@ const emit = defineEmits<{
 			</section>
 		</UiCard>
 
-		<IntegrationList
-			:integrations="integrations"
-			:selected-integration-id="selectedIntegrationId"
-			:configured-secrets="configuredSecrets"
-			:loading="loading"
-			@select="emit('select', $event)"
-			@update="(id, payload) => emit('update', id, payload)"
-			@remove="emit('remove', $event)"
-		/>
+		<UiCard padding="md">
+			<IntegrationList
+				:integrations="integrations"
+				:selected-integration-id="selectedIntegrationId"
+				:configured-secrets="configuredSecrets"
+				:loading="loading"
+				@select="emit('select', $event)"
+				@update="(id, payload) => emit('update', id, payload)"
+				@remove="emit('remove', $event)"
+			/>
+		</UiCard>
 
 		<UiCard padding="md">
 			<section class="add-integration-card" aria-labelledby="add-integration-heading">
