@@ -16,7 +16,6 @@ const {
 	selectArticle,
 	ingestInput,
 	deleteArticle,
-	setActiveMode,
 	setPlaybackRate,
 	setSelectedVoice,
 	dismissTtsError,
@@ -91,7 +90,6 @@ onMounted(() => {
 				@stop="stopPlayback"
 				@change-rate="setPlaybackRate"
 				@change-voice="setSelectedVoice"
-				@change-mode="setActiveMode"
 			/>
 
 			<div class="workspace-grid">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { BriefingQaMessage } from '@/state/briefingState.js';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiBanner from '@/components/ui/UiBanner.vue';
@@ -22,12 +22,33 @@ const emit = defineEmits<{
 }>();
 
 const questionInput = ref('');
+const messagesContainer = ref<HTMLElement | null>(null);
+
+watch(
+	() => [
+		props.messages.length,
+		props.messages[props.messages.length - 1]?.content ?? '',
+	],
+	() => {
+		const el = messagesContainer.value;
+		if (el) {
+			el.scrollTop = el.scrollHeight;
+		}
+	},
+	{ flush: 'post' },
+);
 
 const STARTER_CHIPS = [
 	'What are the main counterarguments?',
 	'Explain this in 2 sentences',
 	'What key evidence or numbers are cited?',
 ];
+
+const availableStarters = computed(() =>
+	STARTER_CHIPS.filter(
+		(chip) => !props.messages.some((m) => m.role === 'user' && m.content === chip),
+	),
+);
 
 function handleSend(): void {
 	const trimmed = questionInput.value.trim();
@@ -45,23 +66,31 @@ function handleStarterClick(prompt: string): void {
 <template>
 	<UiCard class="qa-card" padding="sm">
 		<div class="qa-header">
-			<UiHeading :level="3" :subtitle="`Grounded Q&A on ${articleTitle}`">
-				Ask the Article
-			</UiHeading>
-			<UiButton
-				v-if="pausedForQa"
-				variant="secondary"
-				size="sm"
-				icon="play"
-				@click="emit('resumeAudio')"
-			>
-				Resume audio
-			</UiButton>
+			<div class="qa-header-top">
+				<UiHeading :level="3">Ask the Article</UiHeading>
+				<UiButton
+					v-if="pausedForQa"
+					class="qa-resume-btn"
+					variant="secondary"
+					size="sm"
+					icon="play"
+					@click="emit('resumeAudio')"
+				>
+					Resume audio
+				</UiButton>
+			</div>
+			<p class="qa-subtitle" :title="articleTitle">
+				Grounded Q&amp;A on {{ articleTitle }}
+			</p>
 		</div>
 
-		<div class="starter-chips" aria-label="Suggested questions">
+		<div
+			v-if="availableStarters.length > 0"
+			class="starter-chips"
+			aria-label="Suggested questions"
+		>
 			<UiButton
-				v-for="chip in STARTER_CHIPS"
+				v-for="chip in availableStarters"
 				:key="chip"
 				variant="ghost"
 				size="sm"
@@ -74,7 +103,7 @@ function handleStarterClick(prompt: string): void {
 
 		<UiBanner v-if="error" :message="error" variant="error" />
 
-		<div class="qa-messages" role="log" aria-live="polite">
+		<div ref="messagesContainer" class="qa-messages" role="log" aria-live="polite">
 			<p v-if="messages.length === 0" class="qa-empty">
 				Ask a follow-up question—your AI assistant answers directly from the article content.
 			</p>
@@ -126,9 +155,31 @@ function handleStarterClick(prompt: string): void {
 
 .qa-header {
 	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	min-width: 0;
+}
+
+.qa-header-top {
+	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-xs);
+}
+
+.qa-resume-btn {
+	flex-shrink: 0;
+	white-space: nowrap;
+}
+
+.qa-subtitle {
+	margin: 0;
+	font-size: 0.84rem;
+	color: var(--text);
+	opacity: 0.85;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .starter-chips {

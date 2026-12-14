@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { WEBSPEECH_VOICE_ID, type PlaybackStatus } from '@/services/briefingPlayer.js';
 import { KOKORO_VOICES } from '@/services/browserTts.js';
 import { isTtsSupported as isWebSpeechSupported } from '@/services/tts.js';
@@ -31,11 +31,13 @@ const emit = defineEmits<{
 	stop: [];
 	changeRate: [rate: number];
 	changeVoice: [voiceId: string];
-	changeMode: [mode: BriefingMode];
 }>();
 
 const SPEED_OPTIONS = ['1', '1.25', '1.5', '1.75'];
 const hasWebSpeech = isWebSpeechSupported();
+
+const settingsOpen = ref(false);
+const settingsMenuRef = ref<HTMLElement | null>(null);
 
 const progressPercent = computed(() => {
 	if (props.totalSections <= 0) return 0;
@@ -62,6 +64,34 @@ function handleVoiceChange(value: string): void {
 		emit('changeVoice', value);
 	}
 }
+
+function toggleSettings(): void {
+	settingsOpen.value = !settingsOpen.value;
+}
+
+function handlePointerDown(event: PointerEvent): void {
+	if (!settingsOpen.value) return;
+	const target = event.target;
+	if (target instanceof Node && settingsMenuRef.value && !settingsMenuRef.value.contains(target)) {
+		settingsOpen.value = false;
+	}
+}
+
+function handleKeydown(event: KeyboardEvent): void {
+	if (settingsOpen.value && event.key === 'Escape') {
+		settingsOpen.value = false;
+	}
+}
+
+onMounted(() => {
+	document.addEventListener('pointerdown', handlePointerDown);
+	window.addEventListener('keydown', handleKeydown);
+});
+
+onUnmounted(() => {
+	document.removeEventListener('pointerdown', handlePointerDown);
+	window.removeEventListener('keydown', handleKeydown);
+});
 </script>
 
 <template>
@@ -69,6 +99,14 @@ function handleVoiceChange(value: string): void {
 		<UiCard class="player-card" padding="sm">
 			<div class="player-main">
 				<div class="transport-controls">
+					<UiButton
+						variant="ghost"
+						size="sm"
+						icon="backward-step"
+						aria-label="Previous"
+						:disabled="!ttsSupported || activeSectionIndex <= 0"
+						@click="emit('prevSection')"
+					/>
 					<UiButton
 						variant="primary"
 						size="sm"
@@ -81,16 +119,8 @@ function handleVoiceChange(value: string): void {
 					<UiButton
 						variant="ghost"
 						size="sm"
-						icon="arrow-left"
-						aria-label="Previous section"
-						:disabled="!ttsSupported || activeSectionIndex <= 0"
-						@click="emit('prevSection')"
-					/>
-					<UiButton
-						variant="ghost"
-						size="sm"
-						icon="arrow-up"
-						aria-label="Next section"
+						icon="forward-step"
+						aria-label="Next"
 						:disabled="!ttsSupported || activeSectionIndex >= totalSections - 1"
 						@click="emit('nextSection')"
 					/>
@@ -99,45 +129,37 @@ function handleVoiceChange(value: string): void {
 						variant="ghost"
 						size="sm"
 						icon="stop"
-						aria-label="Stop playback"
+						aria-label="Stop"
 						@click="emit('stop')"
 					/>
 				</div>
 
 				<div class="player-meta">
 					<span class="player-title">{{ title }}</span>
-					<UiBadge variant="default">
-						{{
-							mode === 'briefing'
-								? '60s'
-								: `${activeSectionIndex + 1}/${Math.max(1, totalSections)}`
-						}}
+					<UiBadge v-if="totalSections > 1" variant="default">
+						{{ activeSectionIndex + 1 }}/{{ totalSections }}
 					</UiBadge>
 				</div>
 
-				<div class="player-options">
-					<div class="mode-switch" role="group" aria-label="Playback mode">
-						<UiButton
-							size="sm"
-							:variant="mode === 'briefing' ? 'primary' : 'ghost'"
-							:active="mode === 'briefing'"
-							@click="emit('changeMode', 'briefing')"
-						>
-							Briefing
-						</UiButton>
-						<UiButton
-							size="sm"
-							:variant="mode === 'full' ? 'primary' : 'ghost'"
-							:active="mode === 'full'"
-							@click="emit('changeMode', 'full')"
-						>
-							Full
-						</UiButton>
-					</div>
-
-					<div class="voice-select-wrap">
+				<div ref="settingsMenuRef" class="player-settings-anchor">
+					<UiButton
+						variant="ghost"
+						size="sm"
+						icon="cog"
+						aria-label="Audio settings"
+						:aria-expanded="settingsOpen"
+						:active="settingsOpen"
+						@click="toggleSettings"
+					/>
+					<div
+						v-if="settingsOpen"
+						class="player-settings-popover"
+						role="dialog"
+						aria-label="Audio settings"
+					>
 						<UiSelect
 							:model-value="selectedVoice"
+							label="Voice"
 							size="sm"
 							aria-label="Voice"
 							@update:model-value="handleVoiceChange"
@@ -149,11 +171,10 @@ function handleVoiceChange(value: string): void {
 								System Voice (Web Speech)
 							</option>
 						</UiSelect>
-					</div>
 
-					<div class="speed-select-wrap">
 						<UiSelect
 							:model-value="String(playbackRate)"
+							label="Speed"
 							size="sm"
 							aria-label="Playback speed"
 							@update:model-value="handleRateChange"
@@ -195,7 +216,6 @@ function handleVoiceChange(value: string): void {
 
 .player-main {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-xs);
@@ -204,7 +224,8 @@ function handleVoiceChange(value: string): void {
 .transport-controls {
 	display: flex;
 	align-items: center;
-	gap: 0.2rem;
+	gap: 0.15rem;
+	flex-shrink: 0;
 }
 
 .player-meta {
@@ -212,7 +233,7 @@ function handleVoiceChange(value: string): void {
 	align-items: center;
 	gap: var(--space-xs);
 	min-width: 0;
-	flex: 1 1 130px;
+	flex: 1 1 auto;
 }
 
 .player-title {
@@ -224,25 +245,25 @@ function handleVoiceChange(value: string): void {
 	text-overflow: ellipsis;
 }
 
-.player-options {
+.player-settings-anchor {
+	position: relative;
+	flex-shrink: 0;
+}
+
+.player-settings-popover {
+	position: absolute;
+	right: 0;
+	top: calc(100% + var(--space-xs));
+	z-index: 30;
+	width: 15.5rem;
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
+	flex-direction: column;
 	gap: var(--space-xs);
-}
-
-.mode-switch {
-	display: flex;
-	align-items: center;
-	gap: 0.15rem;
-}
-
-.voice-select-wrap {
-	width: 10.5rem;
-}
-
-.speed-select-wrap {
-	width: 4.25rem;
+	padding: var(--space-sm);
+	background: var(--bg);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	box-shadow: var(--shadow);
 }
 
 .tts-status-row {

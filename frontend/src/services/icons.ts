@@ -4,6 +4,7 @@ import {
 	faArrowLeft,
 	faArrowUp,
 	faArrowUpRightFromSquare,
+	faBackwardStep,
 	faBars,
 	faBell,
 	faBoltLightning,
@@ -26,6 +27,7 @@ import {
 	faFloppyDisk,
 	faFolder,
 	faFolderOpen,
+	faForwardStep,
 	faMagnifyingGlass,
 	faMicrochip,
 	faMicrophone,
@@ -55,6 +57,7 @@ library.add(
 	faArrowLeft,
 	faArrowUp,
 	faArrowUpRightFromSquare,
+	faBackwardStep,
 	faBars,
 	faBell,
 	faBoltLightning,
@@ -77,6 +80,7 @@ library.add(
 	faFloppyDisk,
 	faFolder,
 	faFolderOpen,
+	faForwardStep,
 	faMagnifyingGlass,
 	faMicrochip,
 	faMicrophone,
@@ -102,6 +106,7 @@ export type AppIconName =
 	| 'arrow-down'
 	| 'arrow-left'
 	| 'arrow-up'
+	| 'backward-step'
 	| 'bars'
 	| 'bell'
 	| 'bullseye'
@@ -118,6 +123,7 @@ export type AppIconName =
 	| 'file'
 	| 'folder'
 	| 'folder-open'
+	| 'forward-step'
 	| 'category'
 	| 'chat'
 	| 'copy'
@@ -146,6 +152,7 @@ const ICON_MAP: Record<AppIconName, [string, string]> = {
 	'arrow-down': ['fas', 'arrow-down'],
 	'arrow-left': ['fas', 'arrow-left'],
 	'arrow-up': ['fas', 'arrow-up'],
+	'backward-step': ['fas', 'backward-step'],
 	bars: ['fas', 'bars'],
 	bell: ['fas', 'bell'],
 	bullseye: ['fas', 'bullseye'],
@@ -162,6 +169,7 @@ const ICON_MAP: Record<AppIconName, [string, string]> = {
 	file: ['fas', 'file-lines'],
 	folder: ['fas', 'folder'],
 	'folder-open': ['fas', 'folder-open'],
+	'forward-step': ['fas', 'forward-step'],
 	category: ['fas', 'boxes-stacked'],
 	chat: ['fas', 'comments'],
 	copy: ['fas', 'copy'],
