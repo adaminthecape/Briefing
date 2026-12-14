@@ -65,7 +65,26 @@ const HIGHLIGHTS: WelcomeHighlight[] = [
 				</p>
 			</header>
 
-			<div class="welcome-cta">
+			<div class="welcome-highlights">
+				<UiCard
+					v-for="item in HIGHLIGHTS"
+					:key="item.title"
+					padding="md"
+					class="highlight-card"
+				>
+					<div class="highlight-icon">
+						<AppIcon :name="item.icon" />
+					</div>
+					<UiHeading :level="3" align="center">{{ item.title }}</UiHeading>
+					<p class="highlight-description">{{ item.description }}</p>
+				</UiCard>
+			</div>
+			<p class="welcome-note">
+				Includes sample articles ready to play immediately. Choose a local WebGPU model
+				or connect your preferred AI provider anytime in Settings.
+			</p>
+
+			<footer class="welcome-cta">
 				<div class="welcome-cta-actions">
 					<UiButton
 						variant="primary"
@@ -85,37 +104,15 @@ const HIGHLIGHTS: WelcomeHighlight[] = [
 						Don't Show Again
 					</UiButton>
 				</div>
-
-				<div class="welcome-theme-bar">
-					<span class="welcome-theme-label">
-						<AppIcon name="palette" class="welcome-theme-icon" aria-hidden="true" />
-						<span>Theme</span>
-					</span>
-					<ThemeDropdown aria-label="Choose appearance theme" align="right" />
-				</div>
-			</div>
-
-			<div class="welcome-highlights">
-				<UiCard
-					v-for="item in HIGHLIGHTS"
-					:key="item.title"
-					padding="md"
-					class="highlight-card"
-				>
-					<div class="highlight-icon">
-						<AppIcon :name="item.icon" />
-					</div>
-					<UiHeading :level="3" align="center">{{ item.title }}</UiHeading>
-					<p class="highlight-description">{{ item.description }}</p>
-				</UiCard>
-			</div>
-
-			<footer class="welcome-footer">
-				<p class="welcome-note">
-					Includes sample articles ready to play immediately. Choose a local WebGPU model
-					or connect your preferred AI provider anytime in Settings.
-				</p>
 			</footer>
+
+			<div class="welcome-theme-bar">
+				<span class="welcome-theme-label">
+					<AppIcon name="palette" class="welcome-theme-icon" aria-hidden="true" />
+					<span>Theme</span>
+				</span>
+				<ThemeDropdown aria-label="Choose appearance theme" align="right" />
+			</div>
 		</section>
 	</main>
 </template>
@@ -228,11 +225,7 @@ const HIGHLIGHTS: WelcomeHighlight[] = [
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: var(--space-md);
-	text-align: center;
-}
-
-.welcome-footer {
+	gap: var(--space-sm);
 	text-align: center;
 }
 
@@ -278,6 +271,34 @@ const HIGHLIGHTS: WelcomeHighlight[] = [
 .welcome-theme-icon {
 	color: var(--accent);
 	font-size: 0.9rem;
+}
+
+@media (max-width: 767px) {
+	.welcome-view {
+		padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+	}
+
+	.welcome-cta {
+		position: fixed;
+		inset-inline: 0;
+		bottom: 0;
+		z-index: 40;
+		padding: var(--space-sm) var(--space-md) calc(var(--space-sm) + env(safe-area-inset-bottom, 0px));
+		background: color-mix(in srgb, var(--bg) 92%, transparent);
+		backdrop-filter: blur(10px);
+		border-top: 1px solid var(--border);
+		box-shadow: var(--shadow);
+	}
+
+	.welcome-cta-actions {
+		width: 100%;
+		max-width: 480px;
+	}
+
+	.welcome-cta-button {
+		flex: 1 1 0;
+		min-width: 0;
+	}
 }
 
 @media (max-width: 720px) {
