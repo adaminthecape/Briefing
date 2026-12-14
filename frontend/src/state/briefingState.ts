@@ -1,4 +1,6 @@
 import { computed, reactive, readonly, ref } from 'vue';
+import { AppVoiceSettings } from '../../../src/core/config/app-config.js';
+import { isVoiceName } from '../../../src/core/speech/voices.js';
 import { ArticleFetchError, extractArticleInDom } from '../../../src/browser/article/extractor.js';
 import {
 	BriefingStore,
@@ -11,7 +13,13 @@ import {
 	type BriefingRecord,
 } from '../../../src/core/briefing/index.js';
 import type { ChatMessage } from '../../../src/core/llm/openai.js';
-import { BriefingTtsPlayer, type PlaybackStatus, type SpeechSegment } from '../services/briefingPlayer.js';
+import {
+	BriefingTtsPlayer,
+	WEBSPEECH_VOICE_ID,
+	type PlaybackStatus,
+	type SpeechSegment,
+} from '../services/briefingPlayer.js';
+import { KOKORO_VOICES } from '../services/browserTts.js';
 import { getAppService } from '../services/tauriApp.js';
 
 export type BriefingMode = 'briefing' | 'full';
@@ -30,8 +38,26 @@ const activeArticle = ref<BriefingRecord | null>(null);
 const activeArticleId = ref<string | null>(null);
 const activeMode = ref<BriefingMode>('briefing');
 const activeSectionIndex = ref<number>(0);
+const VOICE_STORAGE_KEY = 'briefing_tts_voice';
+
+function readStoredVoice(): string {
+	if (typeof localStorage === 'undefined') {
+		return KOKORO_VOICES[0].id;
+	}
+	const saved = localStorage.getItem(VOICE_STORAGE_KEY);
+	if (saved && (saved === WEBSPEECH_VOICE_ID || KOKORO_VOICES.some((v) => v.id === saved))) {
+		return saved;
+	}
+	return KOKORO_VOICES[0].id;
+}
+
 const playbackStatus = ref<PlaybackStatus>('idle');
 const playbackRate = ref<number>(1.0);
+const selectedVoice = ref<string>(readStoredVoice());
+const ttsBusy = ref<boolean>(false);
+const ttsStatusLabel = ref<string | null>(null);
+const ttsProgress = ref<number | null>(null);
+const ttsError = ref<string | null>(null);
 const extractionStatus = ref<ExtractionStatus>('idle');
 const extractionError = ref<string | null>(null);
 const summaryStatus = ref<SummaryStatus>('idle');
@@ -51,10 +77,19 @@ const player = new BriefingTtsPlayer({
 	onStatusChange: (status) => {
 		playbackStatus.value = status;
 	},
+	onSynthesisStateChange: (synthesis) => {
+		ttsBusy.value = synthesis.active;
+		ttsStatusLabel.value = synthesis.label;
+		ttsProgress.value = synthesis.progress;
+	},
+	onError: (message) => {
+		ttsError.value = message;
+	},
 	onFinish: () => {
 		activeSectionIndex.value = 0;
 	},
 });
+player.setVoice(selectedVoice.value);
 
 export function isHttpUrl(input: string): boolean {
 	const trimmed = input.trim();
@@ -191,6 +226,18 @@ export async function initBriefings(): Promise<void> {
 			const store = await getStore();
 			await store.seedIfEmpty(createSampleBriefings());
 			await refreshArticleList(store);
+			if (typeof localStorage === 'undefined' || !localStorage.getItem(VOICE_STORAGE_KEY)) {
+				try {
+					const service = await getAppService();
+					const voiceSettings = AppVoiceSettings.voiceSettingsOf(await service.getAppConfig());
+					if (KOKORO_VOICES.some((v) => v.id === voiceSettings.speaker)) {
+						selectedVoice.value = voiceSettings.speaker;
+						player.setVoice(voiceSettings.speaker);
+					}
+				} catch {
+					// Ignore config read errors on startup
+				}
+			}
 			if (!activeArticleId.value && articles.value.length > 0) {
 				await selectArticle(articles.value[0].id);
 			}
@@ -342,7 +389,30 @@ export function setPlaybackRate(rate: number): void {
 	player.setRate(rate);
 }
 
+export function setSelectedVoice(voiceId: string): void {
+	ttsError.value = null;
+	selectedVoice.value = voiceId;
+	player.setVoice(voiceId);
+	if (typeof localStorage !== 'undefined') {
+		localStorage.setItem(VOICE_STORAGE_KEY, voiceId);
+	}
+	if (isVoiceName(voiceId)) {
+		void getAppService()
+			.then((service) =>
+				service.updateAppConfig((cfg) => AppVoiceSettings.setVoiceSpeaker(cfg, voiceId)),
+			)
+			.catch(() => {
+				// Best-effort persistence to core config
+			});
+	}
+}
+
+export function dismissTtsError(): void {
+	ttsError.value = null;
+}
+
 export async function togglePlayPause(): Promise<void> {
+	ttsError.value = null;
 	pausedForQa.value = false;
 	if (playbackStatus.value === 'playing') {
 		player.pause();
@@ -470,6 +540,11 @@ export function useBriefingState() {
 			activeSectionIndex,
 			playbackStatus,
 			playbackRate,
+			selectedVoice,
+			ttsBusy,
+			ttsStatusLabel,
+			ttsProgress,
+			ttsError,
 			extractionStatus,
 			extractionError,
 			summaryStatus,
@@ -489,6 +564,8 @@ export function useBriefingState() {
 		deleteArticle,
 		setActiveMode,
 		setPlaybackRate,
+		setSelectedVoice,
+		dismissTtsError,
 		togglePlayPause,
 		jumpToSection,
 		nextSection,

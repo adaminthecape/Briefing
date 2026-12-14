@@ -1,4 +1,4 @@
-import { hasWebGpuSupport } from '@/services/platform.js';
+import { hasWebGpuSupport } from './platform.js';
 
 export type BrowserTtsDevice = 'wasm' | 'webgpu';
 export type BrowserTtsEngine = 'kokoro' | 'transformers';

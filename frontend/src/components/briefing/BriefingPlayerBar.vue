@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { PlaybackStatus } from '@/services/briefingPlayer.js';
+import { WEBSPEECH_VOICE_ID, type PlaybackStatus } from '@/services/briefingPlayer.js';
+import { KOKORO_VOICES } from '@/services/browserTts.js';
+import { isTtsSupported as isWebSpeechSupported } from '@/services/tts.js';
 import type { BriefingMode } from '@/state/briefingState.js';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
@@ -13,6 +15,10 @@ const props = defineProps<{
 	mode: BriefingMode;
 	playbackStatus: PlaybackStatus;
 	playbackRate: number;
+	selectedVoice: string;
+	ttsBusy: boolean;
+	ttsStatusLabel: string | null;
+	ttsProgress: number | null;
 	activeSectionIndex: number;
 	totalSections: number;
 	ttsSupported: boolean;
@@ -24,10 +30,12 @@ const emit = defineEmits<{
 	nextSection: [];
 	stop: [];
 	changeRate: [rate: number];
+	changeVoice: [voiceId: string];
 	changeMode: [mode: BriefingMode];
 }>();
 
 const SPEED_OPTIONS = ['1', '1.25', '1.5', '1.75'];
+const hasWebSpeech = isWebSpeechSupported();
 
 const progressPercent = computed(() => {
 	if (props.totalSections <= 0) return 0;
@@ -46,6 +54,12 @@ function handleRateChange(value: string): void {
 	const parsed = Number.parseFloat(value);
 	if (Number.isFinite(parsed)) {
 		emit('changeRate', parsed);
+	}
+}
+
+function handleVoiceChange(value: string): void {
+	if (value) {
+		emit('changeVoice', value);
 	}
 }
 </script>
@@ -121,6 +135,21 @@ function handleRateChange(value: string): void {
 						</UiButton>
 					</div>
 
+					<div class="voice-select-wrap">
+						<UiSelect
+							:model-value="selectedVoice"
+							aria-label="Voice"
+							@update:model-value="handleVoiceChange"
+						>
+							<option v-for="voice in KOKORO_VOICES" :key="voice.id" :value="voice.id">
+								{{ voice.label }}
+							</option>
+							<option v-if="hasWebSpeech" :value="WEBSPEECH_VOICE_ID">
+								System Voice (Web Speech)
+							</option>
+						</UiSelect>
+					</div>
+
 					<div class="speed-select-wrap">
 						<UiSelect
 							:model-value="String(playbackRate)"
@@ -135,7 +164,12 @@ function handleRateChange(value: string): void {
 				</div>
 			</div>
 
-			<UiProgressBar :value="progressPercent" label="Playback progress" />
+			<UiProgressBar
+				v-if="ttsBusy"
+				:value="ttsProgress"
+				:label="ttsStatusLabel ?? 'Preparing voice…'"
+			/>
+			<UiProgressBar v-else :value="progressPercent" label="Playback progress" />
 		</UiCard>
 	</div>
 </template>
@@ -197,6 +231,11 @@ function handleRateChange(value: string): void {
 	display: flex;
 	align-items: center;
 	gap: var(--space-xs);
+}
+
+.voice-select-wrap {
+	min-width: 11rem;
+	max-width: 15rem;
 }
 
 .speed-select-wrap {

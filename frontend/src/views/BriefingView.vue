@@ -18,6 +18,8 @@ const {
 	deleteArticle,
 	setActiveMode,
 	setPlaybackRate,
+	setSelectedVoice,
+	dismissTtsError,
 	togglePlayPause,
 	jumpToSection,
 	nextSection,
@@ -55,7 +57,15 @@ onMounted(() => {
 		<UiBanner
 			v-if="!isTtsSupported"
 			variant="warning"
-			message="Web Speech synthesis is unavailable in this environment. You can still read briefings and ask grounded questions."
+			message="Text-to-speech synthesis is unavailable in this environment. You can still read briefings and ask grounded questions."
+		/>
+
+		<UiBanner
+			v-if="state.ttsError"
+			variant="warning"
+			:message="state.ttsError"
+			dismissible
+			@dismiss="dismissTtsError"
 		/>
 
 		<template v-if="state.activeArticle">
@@ -64,6 +74,10 @@ onMounted(() => {
 				:mode="state.activeMode"
 				:playback-status="state.playbackStatus"
 				:playback-rate="state.playbackRate"
+				:selected-voice="state.selectedVoice"
+				:tts-busy="state.ttsBusy"
+				:tts-status-label="state.ttsStatusLabel"
+				:tts-progress="state.ttsProgress"
 				:active-section-index="state.activeSectionIndex"
 				:total-sections="
 					state.activeMode === 'briefing'
@@ -76,6 +90,7 @@ onMounted(() => {
 				@next-section="nextSection"
 				@stop="stopPlayback"
 				@change-rate="setPlaybackRate"
+				@change-voice="setSelectedVoice"
 				@change-mode="setActiveMode"
 			/>
 
