@@ -2,6 +2,7 @@ import { inject, type App as VueApp, type InjectionKey } from 'vue';
 import type { ModelLoadTracker } from '@core/llm/local/model-load.js';
 import type { NativeSttAdapter, NotificationPlatformAdapter } from '@core/ports.js';
 import type { AppService } from '@core/service/app-service.js';
+import { getCloudDemoConfig, getCloudDemoSessionToken } from '@/services/cloudDemo.js';
 import { getNativeSttRouter } from '@/services/nativeStt.js';
 import { BrowserNotificationAdapter, getNotificationRouter } from '@/services/notifications.js';
 import { isTauriRuntime } from '@/services/platform.js';
@@ -41,7 +42,17 @@ export function getTauriApp(): Promise<AppRuntime> {
 				return app;
 			}
 			const { createBrowserApp } = await import('@browser/composition.js');
-			const app = await createBrowserApp();
+			const demoConfig = getCloudDemoConfig();
+			const app = await createBrowserApp({
+				cloudDemo: demoConfig
+					? {
+							baseUrl: demoConfig.baseUrl,
+							getSessionToken: demoConfig.turnstileSiteKey
+								? getCloudDemoSessionToken
+								: undefined,
+						}
+					: null,
+			});
 			const notifications = new BrowserNotificationAdapter();
 			await getNotificationRouter().useAdapter(notifications);
 			return {

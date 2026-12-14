@@ -1,14 +1,18 @@
 import { AppConfigStore, type AppConfig } from '../core/config/app-config.js';
 import { LOCAL_MODEL_PRESETS } from '../core/llm/local/client.js';
 import { ModelLoadTracker } from '../core/llm/local/model-load.js';
-import { RoutingLlmClient } from '../core/llm/router.js';
+import { RoutingLlmClient, type LlmClientsByBackend } from '../core/llm/router.js';
 import { AppService } from '../core/service/app-service.js';
 import { BrowserArticleExtractor } from './article/extractor.js';
 import { BrowserCredentialStore } from './env/credentials.js';
 import { IndexedDbFileSystem } from './fs/file-system.js';
 import { IndexedDbFolderInspector } from './fs/folders.js';
 import { IndexedDbSettingsStore } from './fs/settings.js';
-import { createInBrowserLlmClient } from './llm/index.js';
+import {
+	createCloudDemoLlmClient,
+	createInBrowserLlmClient,
+	type CloudDemoClientOptions,
+} from './llm/index.js';
 import { BrowserSttClient } from './speech/client.js';
 
 export interface BrowserApp {
@@ -22,11 +26,20 @@ export interface BrowserApp {
 const BROWSER_APP_ROOT = 'briefing';
 const DEFAULT_BROWSER_INTEGRATION_ID = 'in-browser';
 
+export interface BrowserAppOptions {
+	/** Optional Cloudflare Workers AI demo proxy config (web demo only). */
+	cloudDemo?: CloudDemoClientOptions | null;
+}
+
 /**
- * Ensures browser mode always has an `'in-browser'` AI integration configured and selected
- * when no valid `'in-browser'` integration is currently active.
+ * Ensures browser mode always has an `'in-browser'` AI integration configured, and selects it
+ * unless the user already has a valid browser-supported integration (`'in-browser'`, or
+ * `'cloud-demo'` when the Cloud Demo proxy is enabled in this build) selected.
  */
-export async function ensureDefaultBrowserIntegration(config: AppConfigStore): Promise<AppConfig> {
+export async function ensureDefaultBrowserIntegration(
+	config: AppConfigStore,
+	options: { cloudDemoEnabled?: boolean } = {},
+): Promise<AppConfig> {
 	const hasSaved = await config.hasSaved();
 	const current = await config.get();
 	const existingInBrowser = Object.entries(current.integrations).find(
@@ -37,7 +50,11 @@ export async function ensureDefaultBrowserIntegration(config: AppConfigStore): P
 		? current.integrations[current.selected_integration]
 		: undefined;
 
-	if (existingInBrowser && selected?.backend === 'in-browser') {
+	const selectedIsValidBrowserBackend =
+		selected?.backend === 'in-browser' ||
+		(options.cloudDemoEnabled === true && selected?.backend === 'cloud-demo');
+
+	if (existingInBrowser && selectedIsValidBrowserBackend) {
 		return current;
 	}
 
@@ -59,13 +76,15 @@ export async function ensureDefaultBrowserIntegration(config: AppConfigStore): P
 	const nextConfig: AppConfig = {
 		...current,
 		integrations: nextIntegrations,
-		selected_integration: integrationId,
+		selected_integration: selectedIsValidBrowserBackend
+			? current.selected_integration
+			: integrationId,
 	};
 	await config.save(nextConfig);
 	return nextConfig;
 }
 
-export async function createBrowserApp(): Promise<BrowserApp> {
+export async function createBrowserApp(options: BrowserAppOptions = {}): Promise<BrowserApp> {
 	if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
 		void navigator.storage.persist().catch(() => {});
 	}
@@ -77,19 +96,25 @@ export async function createBrowserApp(): Promise<BrowserApp> {
 	const config = new AppConfigStore(settings, credentials);
 	const modelLoad = new ModelLoadTracker();
 
+	const cloudDemoEnabled = Boolean(options.cloudDemo?.baseUrl?.trim());
+	const llmClients: LlmClientsByBackend = {
+		'in-browser': createInBrowserLlmClient(modelLoad),
+		...(cloudDemoEnabled && options.cloudDemo
+			? { 'cloud-demo': createCloudDemoLlmClient(options.cloudDemo) }
+			: {}),
+	};
+
 	const service = new AppService({
 		config,
 		credentials,
 		fs,
 		folderInspector,
-		llm: new RoutingLlmClient({
-			'in-browser': createInBrowserLlmClient(modelLoad),
-		}),
+		llm: new RoutingLlmClient(llmClients),
 		stt: new BrowserSttClient(modelLoad),
 		articleExtractor: new BrowserArticleExtractor(),
 	});
 
-	await ensureDefaultBrowserIntegration(config);
+	await ensureDefaultBrowserIntegration(config, { cloudDemoEnabled });
 
 	return {
 		service,

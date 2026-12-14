@@ -9,6 +9,8 @@ workspace/
 
 # Development cache
 .idea
+.wrangler
+.dev.vars
 
 # Environment variables
 .env

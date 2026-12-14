@@ -92,6 +92,10 @@ function handleRemove(id: string): void {
 								<dt>Backend:</dt>
 								<dd>In-browser (WebGPU)</dd>
 							</div>
+							<div v-else-if="integration.backend === 'cloud-demo'">
+								<dt>Backend:</dt>
+								<dd>Cloud Demo AI (Cloudflare Workers AI)</dd>
+							</div>
 							<template v-else>
 								<div>
 									<dt>Base URL:</dt>

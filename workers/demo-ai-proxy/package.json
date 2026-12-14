@@ -1,0 +1,16 @@
+{
+	"name": "briefing-demo-ai-proxy",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "wrangler dev",
+		"deploy": "wrangler deploy",
+		"types": "wrangler types"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^4.20260401.0",
+		"typescript": "~6.0.3",
+		"wrangler": "^4.20.0"
+	}
+}

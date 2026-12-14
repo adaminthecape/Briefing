@@ -1,3 +1,4 @@
+import { CLOUD_DEMO_MODEL_PRESETS } from '../cloud-demo.js';
 import { LOCAL_MODEL_PRESETS } from './client.js';
 
 export type HardwareTier = 'basic' | 'standard' | 'high';
@@ -125,6 +126,15 @@ export function describeModel(modelId: string): {
 			sizeGb: preset.sizeGb,
 			sizeLabel: `~${preset.sizeGb} GB`,
 			summary: preset.summary,
+		};
+	}
+	const cloudPreset = CLOUD_DEMO_MODEL_PRESETS.find((item) => item.id === modelId);
+	if (cloudPreset) {
+		return {
+			name: cloudPreset.label,
+			sizeGb: null,
+			sizeLabel: 'Cloud hosted (0 MB)',
+			summary: cloudPreset.summary,
 		};
 	}
 	return {

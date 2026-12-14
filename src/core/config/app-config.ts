@@ -13,7 +13,12 @@ import {
 	NAMED_THINKING_LEVELS,
 	type ThinkingLevel,
 } from '../llm/thinking.js';
-import { DEFAULT_LLM_BACKEND, LLM_BACKENDS, type LlmBackend } from '../llm/backend.js';
+import {
+	DEFAULT_LLM_BACKEND,
+	isKeylessLlmBackend,
+	LLM_BACKENDS,
+	type LlmBackend,
+} from '../llm/backend.js';
 import { PipelineError } from '../utils/errors.js';
 import type { CredentialStore, SettingsStore } from '../ports.js';
 import { THEME_FONT_FAMILIES } from './theme.js';
@@ -40,12 +45,12 @@ export const integrationSchema = z
 		backend: z.enum(LLM_BACKENDS).optional(),
 	})
 	.superRefine((integration, ctx) => {
-		// An in-browser model needs no credential; HTTP providers do.
-		if (integration.backend !== 'in-browser' && integration.api_key_ref.length === 0) {
+		// Keyless backends (`in-browser`, `cloud-demo`) need no user credential; HTTP providers do.
+		if (!isKeylessLlmBackend(integration.backend) && integration.api_key_ref.length === 0) {
 			ctx.addIssue({
 				code: 'custom',
 				path: ['api_key_ref'],
-				message: 'api_key_ref is required unless the backend is in-browser.',
+				message: 'api_key_ref is required unless the backend is in-browser or cloud-demo.',
 			});
 		}
 	});

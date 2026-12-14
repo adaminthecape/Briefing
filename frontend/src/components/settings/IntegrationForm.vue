@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { Integration } from '@core/config/app-config.js';
-import { DEFAULT_LLM_BACKEND, LLM_BACKENDS, type LlmBackend } from '@core/llm/backend.js';
+import {
+	DEFAULT_LLM_BACKEND,
+	isKeylessLlmBackend,
+	LLM_BACKENDS,
+	type LlmBackend,
+} from '@core/llm/backend.js';
+import { CLOUD_DEMO_MODEL_PRESETS } from '@core/llm/cloud-demo.js';
 import { LOCAL_MODEL_PRESETS } from '@core/llm/local/client.js';
+import { isCloudDemoAvailable } from '@/services/cloudDemo.js';
 import { supportsByokIntegrations } from '@/services/platform.js';
 import type { IntegrationPayload, NewIntegrationInput } from '@/state/integrationState.js';
 import UiButton from '@/components/ui/UiButton.vue';
@@ -30,9 +37,13 @@ const emit = defineEmits<{
 }>();
 
 const allowByok = supportsByokIntegrations();
-const availableBackends = computed<readonly LlmBackend[]>(() =>
-	allowByok ? LLM_BACKENDS : ['in-browser'],
-);
+const allowCloudDemo = isCloudDemoAvailable();
+const availableBackends = computed<readonly LlmBackend[]>(() => {
+	if (allowByok) {
+		return LLM_BACKENDS.filter((item) => item !== 'cloud-demo');
+	}
+	return allowCloudDemo ? ['in-browser', 'cloud-demo'] : ['in-browser'];
+});
 const defaultBackend: LlmBackend = allowByok ? DEFAULT_LLM_BACKEND : 'in-browser';
 
 const id = ref('');
@@ -49,11 +60,14 @@ const apiKeyRefTouched = ref(false);
 const BACKEND_LABELS: Record<LlmBackend, string> = {
 	http: 'Remote provider (HTTP API)',
 	'in-browser': 'In browser (WebGPU, no API key)',
+	'cloud-demo': 'Cloud Demo AI (Cloudflare Workers AI, no API key)',
 };
 
 const CUSTOM_MODEL_OPTION = '__custom__';
 
 const isInBrowser = computed(() => backend.value === 'in-browser');
+const isCloudDemo = computed(() => backend.value === 'cloud-demo');
+const isKeyless = computed(() => isKeylessLlmBackend(backend.value));
 
 // A model that is not a preset (for example one typed before presets existed) is edited as a custom ID.
 const presetModelValue = computed(() =>
@@ -62,8 +76,18 @@ const presetModelValue = computed(() =>
 		: CUSTOM_MODEL_OPTION,
 );
 
+const cloudDemoPresetValue = computed(() =>
+	CLOUD_DEMO_MODEL_PRESETS.some((preset) => preset.id === model.value)
+		? model.value
+		: (CLOUD_DEMO_MODEL_PRESETS[0]?.id ?? ''),
+);
+
 function setPresetModel(value: string): void {
 	model.value = value === CUSTOM_MODEL_OPTION ? '' : value;
+}
+
+function setCloudDemoModel(value: string): void {
+	model.value = value;
 }
 
 function setBackend(value: string): void {
@@ -71,6 +95,8 @@ function setBackend(value: string): void {
 	backend.value = allowed.find((option) => option === value) ?? defaultBackend;
 	if (isInBrowser.value && !model.value.trim()) {
 		model.value = LOCAL_MODEL_PRESETS[0]?.id ?? '';
+	} else if (isCloudDemo.value) {
+		model.value = CLOUD_DEMO_MODEL_PRESETS[0]?.id ?? '';
 	}
 }
 
@@ -138,7 +164,7 @@ const isValid = computed(() => {
 	const hasId = props.mode === 'edit' || id.value.trim().length > 0;
 	const hasRequired =
 		hasId &&
-		(isInBrowser.value || apiKeyRef.value.trim().length > 0) &&
+		(isKeyless.value || apiKeyRef.value.trim().length > 0) &&
 		model.value.trim().length > 0;
 	if (!hasRequired) {
 		return false;
@@ -171,13 +197,13 @@ function buildIntegrationPayload(): IntegrationPayload {
 		runner.timeout_ms = parsedTimeout;
 	}
 	const trimmedApiKey = apiKey.value.trim();
-	// In-browser models have no endpoint or credential, so those fields are not stored.
+	// Keyless backends (`in-browser`, `cloud-demo`) have no user endpoint or credential.
 	return {
 		backend: backend.value,
-		base_url: isInBrowser.value ? '' : baseUrl.value.trim(),
-		api_key_ref: isInBrowser.value ? '' : apiKeyRef.value.trim(),
+		base_url: isKeyless.value ? '' : baseUrl.value.trim(),
+		api_key_ref: isKeyless.value ? '' : apiKeyRef.value.trim(),
 		model: model.value.trim(),
-		...(trimmedApiKey && !isInBrowser.value ? { apiKey: trimmedApiKey } : {}),
+		...(trimmedApiKey && !isKeyless.value ? { apiKey: trimmedApiKey } : {}),
 		...(Object.keys(runner).length > 0 ? { runner } : {}),
 	};
 }
@@ -220,7 +246,7 @@ function handleSubmit(): void {
 			id="integration-backend"
 			label="Backend"
 			:model-value="backend"
-			:disabled="loading || !allowByok"
+			:disabled="loading || availableBackends.length <= 1"
 			@update:model-value="setBackend"
 		>
 			<option v-for="option in availableBackends" :key="option" :value="option">
@@ -228,7 +254,11 @@ function handleSubmit(): void {
 			</option>
 		</UiSelect>
 		<p v-if="!allowByok" class="field-hint">
-			Browser mode runs in-browser models only. Use the desktop app for external API keys.
+			{{
+				allowCloudDemo
+					? 'Browser mode supports local In-Browser AI and the optional shared Cloud Demo AI fallback. Use the desktop app for custom API keys.'
+					: 'Browser mode runs in-browser models only. Use the desktop app for external API keys.'
+			}}
 		</p>
 
 		<UiSelect
@@ -245,7 +275,20 @@ function handleSubmit(): void {
 			<option :value="CUSTOM_MODEL_OPTION">Custom model ID…</option>
 		</UiSelect>
 
-		<label v-if="!isInBrowser || presetModelValue === CUSTOM_MODEL_OPTION" class="field">
+		<UiSelect
+			v-else-if="isCloudDemo"
+			id="integration-cloud-demo-model"
+			label="Model"
+			:model-value="cloudDemoPresetValue"
+			:disabled="loading"
+			@update:model-value="setCloudDemoModel"
+		>
+			<option v-for="preset in CLOUD_DEMO_MODEL_PRESETS" :key="preset.id" :value="preset.id">
+				{{ preset.label }}
+			</option>
+		</UiSelect>
+
+		<label v-if="(!isKeyless) || (isInBrowser && presetModelValue === CUSTOM_MODEL_OPTION)" class="field">
 			<span>{{ isInBrowser ? 'Custom model ID' : 'Model' }}</span>
 			<input
 				v-model="model"
@@ -256,7 +299,7 @@ function handleSubmit(): void {
 			/>
 		</label>
 
-		<label v-if="!isInBrowser" class="field full-width">
+		<label v-if="!isKeyless" class="field full-width">
 			<span>Base URL (optional)</span>
 			<input
 				v-model="baseUrl"
@@ -266,7 +309,7 @@ function handleSubmit(): void {
 			/>
 		</label>
 
-		<label v-if="!isInBrowser" class="field full-width">
+		<label v-if="!isKeyless" class="field full-width">
 			<span>API Key Credential Ref</span>
 			<input
 				v-model="apiKeyRef"
@@ -281,7 +324,7 @@ function handleSubmit(): void {
 			</small>
 		</label>
 
-		<label v-if="!isInBrowser" class="field full-width">
+		<label v-if="!isKeyless" class="field full-width">
 			<span>API Key (stored in system keychain)</span>
 			<input
 				v-model="apiKey"

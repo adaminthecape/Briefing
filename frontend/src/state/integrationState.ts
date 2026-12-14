@@ -1,5 +1,7 @@
 import { computed, readonly, ref, watch } from 'vue';
 import { AppSettings, type AppConfig, type Integration } from '@core/config/app-config.js';
+import { isKeylessLlmBackend } from '@core/llm/backend.js';
+import { isCloudDemoAvailable } from '@/services/cloudDemo.js';
 import { getAiRuntimeService } from '@/services/tauriApp.js';
 import { supportsByokIntegrations } from '@/services/platform.js';
 import {
@@ -159,7 +161,7 @@ function normalizeIntegration(
 	const model = input.model.trim();
 	const backend = input.backend;
 
-	if (!model || (backend !== 'in-browser' && !api_key_ref)) {
+	if (!model || (!isKeylessLlmBackend(backend) && !api_key_ref)) {
 		return { error: 'API key reference and model are required.' };
 	}
 
@@ -229,7 +231,10 @@ export async function addIntegration(input: NewIntegrationInput): Promise<boolea
 		runner.setError(normalized.error ?? 'Invalid integration settings.');
 		return false;
 	}
-	if (!supportsByokIntegrations() && (normalized.value.backend !== 'in-browser' || input.apiKey?.trim())) {
+	const isAllowedInBrowser =
+		normalized.value.backend === 'in-browser' ||
+		(normalized.value.backend === 'cloud-demo' && isCloudDemoAvailable());
+	if (!supportsByokIntegrations() && (!isAllowedInBrowser || input.apiKey?.trim())) {
 		runner.setError('Remote HTTP/BYOK integrations are only supported in the desktop app.');
 		return false;
 	}
@@ -282,7 +287,10 @@ export async function updateIntegration(
 		runner.setError(normalized.error ?? 'Invalid integration settings.');
 		return false;
 	}
-	if (!supportsByokIntegrations() && (normalized.value.backend !== 'in-browser' || next.apiKey?.trim())) {
+	const isAllowedInBrowser =
+		normalized.value.backend === 'in-browser' ||
+		(normalized.value.backend === 'cloud-demo' && isCloudDemoAvailable());
+	if (!supportsByokIntegrations() && (!isAllowedInBrowser || next.apiKey?.trim())) {
 		runner.setError('Remote HTTP/BYOK integrations are only supported in the desktop app.');
 		return false;
 	}

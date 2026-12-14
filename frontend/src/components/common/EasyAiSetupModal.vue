@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { Integration } from '@core/config/app-config.js';
+import { CLOUD_DEMO_MODEL_PRESETS, DEFAULT_CLOUD_DEMO_MODEL } from '@core/llm/cloud-demo.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
+import UiBanner from '@/components/ui/UiBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
 import UiHeading from '@/components/ui/UiHeading.vue';
@@ -22,9 +24,13 @@ const props = withDefaults(
 		selectedIntegrationId: string | null;
 		selectedModel: string;
 		disabled?: boolean;
+		cloudDemoAvailable?: boolean;
+		cloudDemoDefaultModel?: string;
 	}>(),
 	{
 		disabled: false,
+		cloudDemoAvailable: false,
+		cloudDemoDefaultModel: DEFAULT_CLOUD_DEMO_MODEL,
 	},
 );
 
@@ -33,10 +39,12 @@ const emit = defineEmits<{
 	selectIntegration: [id: string];
 	selectModel: [model: string];
 	addInBrowser: [model: string];
+	enableCloudDemo: [model: string];
 }>();
 
 const probing = ref(false);
 const capabilities = ref<DeviceCapabilities | null>(null);
+const cloudDemoConsent = ref(false);
 
 const activeIntegration = computed(() =>
 	props.selectedIntegrationId ? props.integrations[props.selectedIntegrationId] ?? null : null,
@@ -47,7 +55,22 @@ const inBrowserIntegrationId = computed(() => {
 	return entry?.[0] ?? null;
 });
 
+const cloudDemoIntegrationId = computed(() => {
+	const entry = Object.entries(props.integrations).find(([, item]) => item.backend === 'cloud-demo');
+	return entry?.[0] ?? null;
+});
+
 const isUsingInBrowser = computed(() => activeIntegration.value?.backend === 'in-browser');
+const isUsingCloudDemo = computed(() => activeIntegration.value?.backend === 'cloud-demo');
+const isLowSpecDevice = computed(() => capabilities.value?.tier === 'basic');
+const cloudDemoModelInfo = computed(
+	() =>
+		CLOUD_DEMO_MODEL_PRESETS.find((item) => item.id === props.cloudDemoDefaultModel) ?? {
+			id: props.cloudDemoDefaultModel,
+			label: props.cloudDemoDefaultModel,
+			summary: 'Hosted model on Cloudflare Workers AI with zero local download.',
+		},
+);
 
 const currentModelInfo = computed(() => describeModel(props.selectedModel));
 
@@ -96,6 +119,19 @@ function handleChooseModel(modelId: string): void {
 		emit('selectModel', modelId);
 	}
 }
+
+function handleEnableCloudDemo(): void {
+	if (!cloudDemoConsent.value && !isUsingCloudDemo.value) {
+		return;
+	}
+	if (cloudDemoIntegrationId.value) {
+		if (props.selectedIntegrationId !== cloudDemoIntegrationId.value) {
+			emit('selectIntegration', cloudDemoIntegrationId.value);
+		}
+		return;
+	}
+	emit('enableCloudDemo', props.cloudDemoDefaultModel);
+}
 </script>
 
 <template>
@@ -113,7 +149,13 @@ function handleChooseModel(modelId: string): void {
 						<UiHeading :level="3">Currently Active</UiHeading>
 					</div>
 					<UiBadge v-if="selectedIntegrationId" variant="accent">
-						{{ isUsingInBrowser ? 'In-Browser AI' : selectedIntegrationId }}
+						{{
+							isUsingInBrowser
+								? 'In-Browser AI'
+								: isUsingCloudDemo
+									? 'Cloud Demo AI'
+									: selectedIntegrationId
+						}}
 					</UiBadge>
 				</div>
 				<div class="current-model-row">
@@ -236,6 +278,59 @@ function handleChooseModel(modelId: string): void {
 				>
 					Enable In-Browser AI
 				</UiButton>
+			</UiCard>
+
+			<UiCard
+				v-if="cloudDemoAvailable"
+				padding="md"
+				class="cloud-demo-card"
+				:class="{ 'is-active': isUsingCloudDemo }"
+			>
+				<div class="card-header-row">
+					<div class="card-title-group">
+						<AppIcon name="cloud" class="accent-icon" />
+						<UiHeading :level="3">Cloud Demo AI (Low-Spec Fallback)</UiHeading>
+					</div>
+					<div class="cloud-demo-badges">
+						<UiBadge v-if="isUsingCloudDemo" variant="accent">Active</UiBadge>
+						<UiBadge v-else-if="isLowSpecDevice" variant="accent">
+							Recommended for your device
+						</UiBadge>
+						<UiBadge variant="default">0 MB download</UiBadge>
+					</div>
+				</div>
+
+				<p class="card-copy">
+					<strong>{{ cloudDemoModelInfo.label }}</strong> — {{ cloudDemoModelInfo.summary }}
+				</p>
+
+				<UiBanner
+					variant="warning"
+					message="Privacy notice: Unlike In-Browser AI, enabling Cloud Demo AI sends your chat messages, tool results, and attached article excerpts over HTTPS to a shared Cloudflare Workers AI proxy. The proxy does not log prompts and Cloudflare does not train on them, but please avoid sending sensitive or private information. Shared free quota: 10,000 Neurons/day (resets 00:00 UTC)."
+				/>
+
+				<div class="cloud-demo-actions">
+					<label v-if="!isUsingCloudDemo" class="consent-row">
+						<input
+							v-model="cloudDemoConsent"
+							type="checkbox"
+							:disabled="disabled"
+						/>
+						<span>
+							I understand my prompts are sent to Cloudflare Workers AI while Cloud Demo AI is active.
+						</span>
+					</label>
+
+					<UiButton
+						:variant="isLowSpecDevice && !isUsingCloudDemo ? 'primary' : 'secondary'"
+						size="sm"
+						icon="cloud"
+						:disabled="disabled || isUsingCloudDemo || !cloudDemoConsent"
+						@click="handleEnableCloudDemo"
+					>
+						{{ isUsingCloudDemo ? 'Cloud Demo AI Active' : 'Use Cloud Demo AI' }}
+					</UiButton>
+				</div>
 			</UiCard>
 		</div>
 
@@ -396,6 +491,48 @@ function handleChooseModel(modelId: string): void {
 
 .model-option-action {
 	flex-shrink: 0;
+}
+
+.cloud-demo-card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+}
+
+.cloud-demo-card.is-active {
+	border-color: var(--accent-border);
+	background: color-mix(in srgb, var(--accent-bg) 45%, var(--code-bg));
+}
+
+.cloud-demo-badges {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-xs);
+}
+
+.cloud-demo-actions {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: var(--space-sm);
+}
+
+.consent-row {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-xs);
+	flex: 1 1 260px;
+	font-size: 0.82rem;
+	line-height: 1.4;
+	color: var(--text);
+	cursor: pointer;
+}
+
+.consent-row input[type='checkbox'] {
+	margin-top: 0.15rem;
+	accent-color: var(--accent);
 }
 
 @media (max-width: 560px) {

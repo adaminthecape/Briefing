@@ -1,0 +1,40 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "briefing-demo-ai-proxy",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-14",
+	"observability": {
+		"enabled": true,
+		"traces": {
+			"enabled": true
+		}
+	},
+	"ai": {
+		"binding": "AI"
+	},
+	"vars": {
+		"ALLOWED_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173,https://adaminthecape.github.io",
+		"ALLOWED_MODELS": "@cf/meta/llama-3.1-8b-instruct-fast,@cf/meta/llama-3-8b-instruct",
+		"DEFAULT_MODEL": "@cf/meta/llama-3.1-8b-instruct-fast",
+		"MAX_TOKENS": "768",
+		"MAX_MESSAGES": "20",
+		"MAX_BODY_BYTES": "24576",
+		"RATE_LIMIT_MAX_REQUESTS": "20",
+		"RATE_LIMIT_WINDOW_SECONDS": "3600"
+	},
+	// Optional: attach Cloudflare's native Workers Rate Limiting binding for global per-IP limits:
+	"ratelimits": [
+		{
+			"name": "RATE_LIMITER",
+			"namespace_id": "1001",
+			"simple": {
+				"limit": 20,
+				"period": 60
+			}
+		}
+	]
+	//
+	// Optional: enable Cloudflare Turnstile bot protection by setting secrets via:
+	//   npx wrangler secret put TURNSTILE_SECRET_KEY
+	//   npx wrangler secret put SESSION_SIGNING_SECRET
+}

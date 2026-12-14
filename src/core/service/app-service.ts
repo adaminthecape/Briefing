@@ -1,4 +1,5 @@
 import type { AppConfig, AppConfigStore, SyncConfig } from '../config/app-config.js';
+import { isKeylessLlmBackend } from '../llm/backend.js';
 import type { ChatMessage, LlmClient } from '../llm/openai.js';
 import type { ToolContext, ToolRegistry } from '../llm/tools/index.js';
 import type {
@@ -91,7 +92,7 @@ export class AppService {
 
 	async modelChoices(): Promise<{ models: string[]; reason?: string }> {
 		const agent = await this.config.getAgentSettings();
-		if (agent.backend !== 'in-browser' && !agent.baseUrl) {
+		if (!isKeylessLlmBackend(agent.backend) && !agent.baseUrl) {
 			return { models: [], reason: 'No base URL configured for the selected AI provider.' };
 		}
 		try {

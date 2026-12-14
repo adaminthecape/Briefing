@@ -31,6 +31,7 @@ import UiModal from '@/components/ui/UiModal.vue';
 import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import UiTextarea from '@/components/ui/UiTextarea.vue';
 import UiTextTrimModal from '@/components/ui/UiTextTrimModal.vue';
+import { getCloudDemoConfig } from '@/services/cloudDemo.js';
 import { getAppService } from '@/services/tauriApp.js';
 import { useAppState } from '@/state/appState.js';
 import { createChatController, type ChatStreamCallbacks } from '@/state/chatState.js';
@@ -129,6 +130,20 @@ const activeThread = computed(
 const hasConfiguredModel = computed(
 	() => Boolean(appState.state.selectedIntegrationId && appState.state.selectedModel.trim()),
 );
+
+const cloudDemoConfig = getCloudDemoConfig();
+
+const isUsingCloudDemo = computed(() => {
+	const id = appState.state.selectedIntegrationId;
+	return Boolean(id && appState.state.integrations[id]?.backend === 'cloud-demo');
+});
+
+const inBrowserIntegrationId = computed(() => {
+	const entry = Object.entries(appState.state.integrations).find(
+		([, item]) => item.backend === 'in-browser',
+	);
+	return entry?.[0] ?? null;
+});
 
 const headerSubtitle = computed(() => {
 	const model = appState.state.selectedModel.trim();
@@ -537,6 +552,26 @@ async function handleAddInBrowser(model: string): Promise<void> {
 	showEasySetup.value = false;
 }
 
+async function handleEnableCloudDemo(model: string): Promise<void> {
+	const existing = Object.entries(appState.state.integrations).find(
+		([, item]) => item.backend === 'cloud-demo',
+	);
+	if (existing) {
+		await appState.selectIntegration(existing[0]);
+		showEasySetup.value = false;
+		return;
+	}
+	await appState.addIntegration({
+		id: 'cloud-demo',
+		backend: 'cloud-demo',
+		base_url: '',
+		api_key_ref: '',
+		model,
+		select: true,
+	});
+	showEasySetup.value = false;
+}
+
 onMounted(() => {
 	void chat.load();
 	void loadBriefingArticles();
@@ -579,6 +614,28 @@ onUnmounted(() => {
 				size="xs"
 				icon="generate"
 				label="Easy AI Setup"
+				@click="showEasySetup = true"
+			/>
+		</UiBanner>
+
+		<UiBanner
+			v-else-if="isUsingCloudDemo"
+			variant="info"
+			message="Cloud Demo AI active — chat messages and attached articles are sent to Cloudflare Workers AI (not logged, shared daily free quota). Avoid sensitive data."
+		>
+			<UiButton
+				v-if="inBrowserIntegrationId"
+				variant="secondary"
+				size="xs"
+				label="Switch to Local AI"
+				@click="() => void appState.selectIntegration(inBrowserIntegrationId!)"
+			/>
+			<UiButton
+				v-else
+				variant="secondary"
+				size="xs"
+				icon="generate"
+				label="AI Setup"
 				@click="showEasySetup = true"
 			/>
 		</UiBanner>
@@ -738,10 +795,13 @@ onUnmounted(() => {
 			:integrations="appState.state.integrations"
 			:selected-integration-id="appState.state.selectedIntegrationId"
 			:selected-model="appState.state.selectedModel"
+			:cloud-demo-available="Boolean(cloudDemoConfig)"
+			:cloud-demo-default-model="cloudDemoConfig?.defaultModel"
 			@close="showEasySetup = false"
 			@select-integration="(id) => void appState.selectIntegration(id)"
 			@select-model="(model) => void appState.setIntegrationModel(model)"
 			@add-in-browser="(model) => void handleAddInBrowser(model)"
+			@enable-cloud-demo="(model) => void handleEnableCloudDemo(model)"
 		/>
 	</div>
 </template>

@@ -9,6 +9,7 @@ import { isAnyTtsSupported } from '@/services/tts.js';
 import { useEasyVoiceSetupState } from '@/state/easyVoiceSetupState.js';
 import UiAppShell from '@/components/ui/UiAppShell.vue';
 import { APP_META } from '@/config/appMeta.js';
+import { getCloudDemoConfig } from '@/services/cloudDemo.js';
 import { buildScreenshotLocationName, isDemoScreenshotEnabled } from '@/services/screenshot.js';
 import { useAppState } from '@/state/appState.js';
 import { useEasySetupState } from '@/state/easySetupState.js';
@@ -89,6 +90,7 @@ const breadcrumbs = computed<BottomNavBreadcrumbItem[]>(() => {
 });
 
 const showDemoScreenshot = isDemoScreenshotEnabled();
+const cloudDemoConfig = getCloudDemoConfig();
 const screenshotLocationName = computed(() =>
 	buildScreenshotLocationName(breadcrumbs.value, activeView.value),
 );
@@ -128,6 +130,24 @@ async function handleAddInBrowserIntegration(model: string): Promise<void> {
 	await addIntegration({
 		id,
 		backend: 'in-browser',
+		base_url: '',
+		api_key_ref: '',
+		model,
+		select: true,
+	});
+}
+
+async function handleEnableCloudDemoIntegration(model: string): Promise<void> {
+	const existing = Object.entries(appState.integrations).find(
+		([, item]) => item.backend === 'cloud-demo',
+	);
+	if (existing) {
+		await selectIntegration(existing[0]);
+		return;
+	}
+	await addIntegration({
+		id: 'cloud-demo',
+		backend: 'cloud-demo',
 		base_url: '',
 		api_key_ref: '',
 		model,
@@ -224,10 +244,13 @@ onMounted(() => {
 				:selected-integration-id="appState.selectedIntegrationId"
 				:selected-model="appState.selectedModel"
 				:disabled="appState.loading"
+				:cloud-demo-available="Boolean(cloudDemoConfig)"
+				:cloud-demo-default-model="cloudDemoConfig?.defaultModel"
 				@close="closeEasySetup"
 				@select-integration="(id) => void selectIntegration(id)"
 				@select-model="(model) => void setIntegrationModel(model)"
 				@add-in-browser="(model) => void handleAddInBrowserIntegration(model)"
+				@enable-cloud-demo="(model) => void handleEnableCloudDemoIntegration(model)"
 			/>
 			<EasyVoiceSetupModal
 				:open="easyVoiceSetupOpen"
