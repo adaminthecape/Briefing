@@ -64,7 +64,7 @@ const QUICK_ACTIONS: QuickActionCard[] = [
 	<main class="home-view">
 		<UiPageHeader
 			:title="APP_META.name"
-			subtitle="Local-first starter workspace with AI chat, voice tools, and live theming."
+			subtitle="Local-first audio briefing workspace with AI chat, neural speech, and live theming."
 		>
 			<template #actions>
 				<UiBadge :variant="hasModelConfigured ? 'accent' : 'default'">

@@ -13,7 +13,8 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-	'get-started': [];
+	'hide-once': [];
+	'hide-forever': [];
 }>();
 
 interface WelcomeHighlight {
@@ -24,22 +25,22 @@ interface WelcomeHighlight {
 
 const HIGHLIGHTS: WelcomeHighlight[] = [
 	{
-		icon: 'ai',
-		title: 'Hybrid AI & Local Models',
+		icon: 'file',
+		title: 'Instant Article Briefings',
 		description:
-			'Chat and build with OpenAI-compatible providers or run private WebGPU inference directly in your browser.',
+			'Extract clean text from any URL or pasted article to generate a structured summary, key takeaways, and spoken script.',
 	},
 	{
-		icon: 'mic',
-		title: 'Voice & Speech Ready',
+		icon: 'volume-high',
+		title: 'Neural Audio Playback',
 		description:
-			'Use built-in speech-to-text and text-to-speech pipelines across desktop and web targets.',
+			'Listen to briefings or full articles section by section with private in-browser TTS, speed controls, and voice selection.',
 	},
 	{
-		icon: 'cog',
-		title: 'Themeable & Local-First',
+		icon: 'chat',
+		title: 'Grounded Pause & Ask Q&A',
 		description:
-			'Customize colours, typography, and spacing live, with local storage and optional end-to-end encrypted sync.',
+			'Pause playback anytime to ask questions answered strictly from the source text—using local WebGPU models or your own API key.',
 	},
 ];
 </script>
@@ -52,13 +53,14 @@ const HIGHLIGHTS: WelcomeHighlight[] = [
 				<div class="welcome-brand">
 					<img :src="logoSrc" :alt="logoAlt" class="welcome-logo" />
 				</div>
-				<UiBadge variant="accent">Local-First Application Starter</UiBadge>
+				<UiBadge variant="accent">Local-First Audio Briefing</UiBadge>
 				<UiHeading id="welcome-heading" :level="1" align="center" class="welcome-title">
 					Welcome to {{ appName }}
 				</UiHeading>
 				<p class="welcome-subtitle">
-					Your private, local-first workspace with hybrid AI, voice tools, live theming,
-					and optional encrypted sync—ready for whatever you build next.
+					Turn any article URL or pasted text into a crisp spoken briefing,
+					section-by-section audio reader, and grounded Q&amp;A session—right in your
+					browser.
 				</p>
 			</header>
 
@@ -78,18 +80,28 @@ const HIGHLIGHTS: WelcomeHighlight[] = [
 			</div>
 
 			<footer class="welcome-cta">
-				<UiButton
-					variant="primary"
-					size="md"
-					icon="play"
-					class="welcome-cta-button"
-					@click="emit('get-started')"
-				>
-					Get Started
-				</UiButton>
+				<div class="welcome-cta-actions">
+					<UiButton
+						variant="primary"
+						size="md"
+						icon="play"
+						class="welcome-cta-button"
+						@click="emit('hide-once')"
+					>
+						Get Started
+					</UiButton>
+					<UiButton
+						variant="ghost"
+						size="md"
+						class="welcome-cta-button"
+						@click="emit('hide-forever')"
+					>
+						Don't Show Again
+					</UiButton>
+				</div>
 				<p class="welcome-note">
-					Choose a local WebGPU model or connect your preferred AI provider anytime in
-					Settings.
+					Includes sample articles ready to play immediately. Choose a local WebGPU model
+					or connect your preferred AI provider anytime in Settings.
 				</p>
 			</footer>
 		</section>
@@ -206,6 +218,14 @@ const HIGHLIGHTS: WelcomeHighlight[] = [
 	align-items: center;
 	gap: var(--space-sm);
 	text-align: center;
+}
+
+.welcome-cta-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-sm);
 }
 
 .welcome-cta-button {

@@ -2,7 +2,7 @@ import { domToBlob } from 'modern-screenshot';
 import type { BottomNavBreadcrumbItem } from '@/components/sidebar/BottomNavBar.vue';
 import type { ActiveView } from '@/state/navigationState.js';
 
-const IDB_NAME = 'prepbench-demo-tools';
+const IDB_NAME = 'briefing-demo-tools';
 const IDB_STORE = 'handles';
 const IDB_DIR_KEY = 'screenshot-directory';
 

@@ -1,12 +1,12 @@
 # Versioning & Release Policy
 
-**Waypoint** adheres to [Semantic Versioning 2.0.0](https://semver.org/) (`MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]`).
+**Briefing** adheres to [Semantic Versioning 2.0.0](https://semver.org/) (`MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD]`).
 
 ---
 
 ## 1. Public API Surface
 
-For Semantic Versioning purposes, Waypoint's public API consists of:
+For Semantic Versioning purposes, Briefing's public API consists of:
 
 1. **Workspace & Document Formats:**
    - Workspace directory layout and logical paths (`src/paths.ts`).

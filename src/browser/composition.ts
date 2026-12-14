@@ -19,7 +19,7 @@ export interface BrowserApp {
 }
 
 /** Root IndexedDB key prefix for browser storage. Customize per app. */
-const BROWSER_APP_ROOT = 'prepbench';
+const BROWSER_APP_ROOT = 'briefing';
 const DEFAULT_BROWSER_INTEGRATION_ID = 'in-browser';
 
 /**

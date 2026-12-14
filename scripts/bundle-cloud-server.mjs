@@ -97,23 +97,23 @@ Self-contained zero-knowledge sync server (\`server.mjs\`). No \`npm install\` o
    \`\`\`sh
    tailscale serve --bg http://127.0.0.1:3200
    \`\`\`
-   Then copy the generated \`CLOUD_SERVER_KEY\` from \`.env\` and your Tailscale URL (\`https://<machine>.<tailnet>.ts.net\`) into **Workspace Settings → Zero-Knowledge Sync** in Prepbench.
+   Then copy the generated \`CLOUD_SERVER_KEY\` from \`.env\` and your Tailscale URL (\`https://<machine>.<tailnet>.ts.net\`) into **Workspace Settings → Zero-Knowledge Sync** in Briefing.
 
 ## Optional: Auto-start on boot with systemd (Raspberry Pi / Linux)
 
-Create \`/etc/systemd/system/prepbench-cloud.service\`:
+Create \`/etc/systemd/system/briefing-cloud.service\`:
 
 \`\`\`ini
 [Unit]
-Description=Prepbench Cloud Sync Server
+Description=Briefing Cloud Sync Server
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=pi
-WorkingDirectory=/home/pi/prepbench-cloud
-ExecStart=/usr/bin/node /home/pi/prepbench-cloud/server.mjs
+WorkingDirectory=/home/pi/briefing-cloud
+ExecStart=/usr/bin/node /home/pi/briefing-cloud/server.mjs
 Restart=on-failure
 RestartSec=5
 
@@ -124,7 +124,7 @@ WantedBy=multi-user.target
 Then enable and start it:
 \`\`\`sh
 sudo systemctl daemon-reload
-sudo systemctl enable --now prepbench-cloud
+sudo systemctl enable --now briefing-cloud
 \`\`\`
 `;
 

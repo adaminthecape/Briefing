@@ -1,11 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
   <defs>
-    <linearGradient id="prepbenchGrad" x1="3" y1="3" x2="29" y2="29" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#818cf8" />
-      <stop offset="1" stop-color="#22d3ee" />
+    <linearGradient id="briefingPulseBg" x1="2" y1="2" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0369a1" />
+      <stop offset="1" stop-color="#0ea5e9" />
     </linearGradient>
   </defs>
-  <rect x="2.5" y="2.5" width="27" height="27" rx="8" fill="#1e1b4b" stroke="url(#prepbenchGrad)" stroke-width="2" />
-  <path d="M9 23V9h6c3.1 0 5 1.7 5 4.4s-1.9 4.4-5 4.4h-3V23H9Zm3-7.7h2.8c1.4 0 2.2-.7 2.2-1.9s-.8-1.9-2.2-1.9H12v3.8Z" fill="#fff" />
-  <path d="M16.8 20.4l2.2 2.2 4.6-4.8" stroke="url(#prepbenchGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="1.5" y="1.5" width="29" height="29" rx="8" fill="url(#briefingPulseBg)" />
+  <path
+    d="M8.5 9.8L18.5 16L8.5 22.2V9.8Z"
+    fill="#ffffff"
+    stroke="#ffffff"
+    stroke-width="1.8"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M20.6 11.8a5.8 5.8 0 0 1 0 8.4"
+    stroke="#ffffff"
+    stroke-width="2.5"
+    stroke-linecap="round"
+  />
+  <path
+    d="M23.8 8.8a9.8 9.8 0 0 1 0 14.4"
+    stroke="#bae6fd"
+    stroke-width="2.5"
+    stroke-linecap="round"
+  />
 </svg>

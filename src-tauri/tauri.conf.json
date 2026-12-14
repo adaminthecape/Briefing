@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "App Template",
+  "productName": "Briefing",
   "version": "1.1.0",
 "identifier": "com.adam.agent-template",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "App Template",
+        "title": "Briefing",
 		"width": 1024,
 		"height": 800,
         "resizable": true,

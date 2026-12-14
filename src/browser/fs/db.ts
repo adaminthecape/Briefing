@@ -1,4 +1,4 @@
-export const DEFAULT_BROWSER_DB_NAME = 'prepbench-storage';
+export const DEFAULT_BROWSER_DB_NAME = 'briefing-storage';
 export const FILES_STORE = 'files';
 export const SETTINGS_STORE = 'settings';
 const DB_VERSION = 1;

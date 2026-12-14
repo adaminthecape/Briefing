@@ -137,7 +137,7 @@ beforeAll(() => {
 
 describe('IndexedDbFileSystem', () => {
 	it('writes, reads, appends, lists, moves, and removes files', async () => {
-		const fs = new IndexedDbFileSystem('prepbench', 'test-db', createFakeIdbFactory());
+		const fs = new IndexedDbFileSystem('briefing', 'test-db', createFakeIdbFactory());
 
 		await fs.writeText('categories/work/data.json', '{"ok":true}');
 		expect(await fs.fileExists('categories/work/data.json')).toBe(true);
@@ -163,14 +163,14 @@ describe('IndexedDbFileSystem', () => {
 	});
 
 	it('rejects paths escaping the workspace root', async () => {
-		const fs = new IndexedDbFileSystem('prepbench', 'test-escape-db', createFakeIdbFactory());
+		const fs = new IndexedDbFileSystem('briefing', 'test-escape-db', createFakeIdbFactory());
 		await expect(fs.readText('../secret.txt')).rejects.toThrow(/escapes/i);
 	});
 });
 
 describe('IndexedDbSettingsStore & IndexedDbFolderInspector', () => {
 	it('persists and reads settings JSON via the shared file system', async () => {
-		const fs = new IndexedDbFileSystem('prepbench', 'test-settings-db', createFakeIdbFactory());
+		const fs = new IndexedDbFileSystem('briefing', 'test-settings-db', createFakeIdbFactory());
 		const store = new IndexedDbSettingsStore(fs);
 		expect(await store.read()).toBeNull();
 		await store.write({ version: 1, workspaces: { default: { name: 'Default' } } });
@@ -209,7 +209,7 @@ describe('BrowserCredentialStore & BrowserSttClient', () => {
 
 describe('ensureDefaultBrowserIntegration', () => {
 	it('seeds and selects a default in-browser integration when none exists', async () => {
-		const fs = new IndexedDbFileSystem('prepbench', 'test-default-int-db', createFakeIdbFactory());
+		const fs = new IndexedDbFileSystem('briefing', 'test-default-int-db', createFakeIdbFactory());
 		const settings = new IndexedDbSettingsStore(fs);
 		const config = new AppConfigStore(settings, new BrowserCredentialStore());
 

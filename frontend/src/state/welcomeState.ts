@@ -1,6 +1,6 @@
 import { computed, readonly, ref } from 'vue';
 
-export const WELCOME_STORAGE_KEY = 'prepbench.welcome_seen';
+export const WELCOME_STORAGE_KEY = 'briefing.welcome_seen';
 const WELCOME_SEEN_VALUE = 'true';
 
 export type WelcomeStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -35,6 +35,10 @@ export function createWelcomeStore(storage: WelcomeStorage | null = getBrowserSt
 	const hasSeenWelcome = ref(readWelcomeSeen(storage));
 	const showWelcome = computed(() => !hasSeenWelcome.value);
 
+	function dismissWelcomeOnce(): void {
+		hasSeenWelcome.value = true;
+	}
+
 	function completeWelcome(): void {
 		hasSeenWelcome.value = true;
 		if (!storage) {
@@ -62,12 +66,18 @@ export function createWelcomeStore(storage: WelcomeStorage | null = getBrowserSt
 	return {
 		hasSeenWelcome: readonly(hasSeenWelcome),
 		showWelcome,
+		dismissWelcomeOnce,
 		completeWelcome,
 		resetWelcome,
 	};
 }
 
 const defaultWelcomeStore = createWelcomeStore();
+
+/** Hides the welcome screen for the current session without persisting to localStorage. */
+export function dismissWelcomeOnce(): void {
+	defaultWelcomeStore.dismissWelcomeOnce();
+}
 
 /** Marks the welcome screen as seen and persists the flag to localStorage. */
 export function completeWelcome(): void {
@@ -84,6 +94,7 @@ export function useWelcomeState() {
 	return {
 		hasSeenWelcome: defaultWelcomeStore.hasSeenWelcome,
 		showWelcome: defaultWelcomeStore.showWelcome,
+		dismissWelcomeOnce,
 		completeWelcome,
 		resetWelcome,
 	};
