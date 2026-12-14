@@ -53,7 +53,7 @@ export class BrowserArticleExtractor implements ArticleExtractor {
 
 		if (!this.proxyUrl && !isSameOrigin) {
 			throw new ArticleFetchError(
-				'Web article proxy is not configured (VITE_ARTICLE_PROXY_URL). Paste the article text directly below.',
+				'Web article proxy is not configured (VITE_ARTICLE_PROXY_URL). Paste the article text directly in the text box.',
 				403,
 			);
 		}
