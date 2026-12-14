@@ -1,0 +1,14 @@
+{
+	"$schema": "../gen/schemas/android-schema.json",
+	"identifier": "android-stt",
+	"description": "Enables native Android SpeechRecognizer STT permissions",
+	"windows": [
+		"main"
+	],
+	"platforms": [
+		"android"
+	],
+	"permissions": [
+		"stt:default"
+	]
+}

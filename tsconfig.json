@@ -1,0 +1,21 @@
+{
+	"compilerOptions": {
+		"target": "ES2022",
+		"module": "NodeNext",
+		"moduleResolution": "NodeNext",
+		"jsx": "react-jsx",
+		"strict": true,
+		"esModuleInterop": true,
+		"types": ["node"],
+		"skipLibCheck": true,
+		"forceConsistentCasingInFileNames": true,
+		"noEmit": true,
+		"paths": {
+			"@/*": ["./frontend/src/*"],
+			"@core/*": ["./src/core/*"],
+			"@browser/*": ["./src/browser/*"],
+			"@tauri/*": ["./src/tauri/*"]
+		}
+	},
+	"include": ["src", "test"]
+}

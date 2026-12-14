@@ -1,0 +1,19 @@
+node_modules/
+dist/
+
+# App settings
+data/
+
+# Your private data
+workspace/
+
+# Development cache
+.idea
+
+# Environment variables
+.env
+.env.*
+
+# AI models for speech-to-text / text-to-speech (ONNX files) (must be downloaded separately)
+models/*
+!models/README.md
