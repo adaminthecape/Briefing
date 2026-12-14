@@ -5,6 +5,7 @@ import { ModelLoadTracker } from '../core/llm/local/model-load.js';
 import { RoutingLlmClient } from '../core/llm/router.js';
 import type { NativeSttAdapter, NotificationPlatformAdapter } from '../core/ports.js';
 import { AppService } from '../core/service/app-service.js';
+import { TauriArticleExtractor } from './article/extractor.js';
 import { EnvCredentialStore } from './env/env.js';
 import { TauriFileSystem } from './fs/file-system.js';
 import { TauriFolderInspector } from './fs/folders.js';
@@ -42,6 +43,7 @@ export async function createTauriApp(): Promise<TauriApp> {
 			'in-browser': createInBrowserLlmClient(modelLoad),
 		}),
 		stt: new TauriSttClient(),
+		articleExtractor: new TauriArticleExtractor(),
 	});
 
 	return {

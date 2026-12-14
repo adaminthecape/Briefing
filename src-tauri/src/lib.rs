@@ -511,6 +511,85 @@ fn open_in_file_explorer(path: String) -> Result<(), String> {
         .map_err(|e| format!("Failed to open file explorer: {}", e))
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FetchedArticlePage {
+    html: String,
+    final_url: String,
+    content_type: Option<String>,
+}
+
+#[tauri::command]
+async fn fetch_article(url: String) -> Result<FetchedArticlePage, String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("http://") || trimmed.starts_with("https://")) {
+        return Err("Only http:// and https:// URLs are supported.".to_string());
+    }
+
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .user_agent("AudioBriefingReader/1.0 (local-desktop-fetch)")
+        .build()
+        .map_err(|e| format!("Failed to build HTTP client: {}", e))?;
+
+    let response = client
+        .get(trimmed)
+        .header(
+            "Accept",
+            "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.1",
+        )
+        .send()
+        .await
+        .map_err(|e| format!("Failed to fetch article: {}", e))?;
+
+    let status = response.status();
+    if !status.is_success() {
+        return Err(format!("Upstream returned HTTP {}.", status.as_u16()));
+    }
+
+    let final_url = response.url().to_string();
+    let content_type = response
+        .headers()
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.split(';').next().unwrap_or(s).trim().to_lowercase());
+
+    if let Some(ref mime) = content_type {
+        if mime != "text/html" && mime != "application/xhtml+xml" && mime != "text/plain" {
+            return Err(format!("Unsupported content type: {}", mime));
+        }
+    }
+
+    const MAX_BYTES: usize = 3 * 1024 * 1024;
+    if let Some(len) = response.content_length() {
+        if len as usize > MAX_BYTES {
+            return Err("Article exceeds 3 MB size limit.".to_string());
+        }
+    }
+
+    let bytes = response
+        .bytes()
+        .await
+        .map_err(|e| format!("Failed to read article body: {}", e))?;
+    if bytes.len() > MAX_BYTES {
+        return Err("Article exceeds 3 MB size limit.".to_string());
+    }
+
+    let body = String::from_utf8_lossy(&bytes).into_owned();
+    let html = if content_type.as_deref() == Some("text/plain") {
+        let escaped = body.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+        format!("<!doctype html><html><body><article><pre>{}</pre></article></body></html>", escaped)
+    } else {
+        body
+    };
+
+    Ok(FetchedArticlePage {
+        html,
+        final_url,
+        content_type,
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -560,7 +639,8 @@ pub fn run() {
             stt::stt_list_models,
             stt::stt_transcribe,
             reminders::sync_reminders,
-            reminders::set_notification_settings
+            reminders::set_notification_settings,
+            fetch_article
         ])
         .run(tauri::generate_context!())
         .expect("error while building tauri application");

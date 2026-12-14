@@ -3,6 +3,7 @@ import { LOCAL_MODEL_PRESETS } from '../core/llm/local/client.js';
 import { ModelLoadTracker } from '../core/llm/local/model-load.js';
 import { RoutingLlmClient } from '../core/llm/router.js';
 import { AppService } from '../core/service/app-service.js';
+import { BrowserArticleExtractor } from './article/extractor.js';
 import { BrowserCredentialStore } from './env/credentials.js';
 import { IndexedDbFileSystem } from './fs/file-system.js';
 import { IndexedDbFolderInspector } from './fs/folders.js';
@@ -85,6 +86,7 @@ export async function createBrowserApp(): Promise<BrowserApp> {
 			'in-browser': createInBrowserLlmClient(modelLoad),
 		}),
 		stt: new BrowserSttClient(modelLoad),
+		articleExtractor: new BrowserArticleExtractor(),
 	});
 
 	await ensureDefaultBrowserIntegration(config);

@@ -4,6 +4,7 @@ import { AppConfigStore } from '../core/config/app-config.js';
 import { chat, listProviderModels, type LlmClient } from '../core/llm/openai.js';
 import { RoutingLlmClient } from '../core/llm/router.js';
 import { AppService } from '../core/service/app-service.js';
+import { NodeArticleExtractor } from './article/extractor.js';
 import { EnvCredentialStore } from './env/env.js';
 import { FileSettingsStore } from './fs/FileSettingsStore.js';
 import { NodeFileSystem } from './fs/NodeFileSystem.js';
@@ -44,6 +45,7 @@ export function createNodeApp(): NodeApp {
 			http: new NodeLlmClient(),
 		}),
 		stt: createNodeSttClient(modelsDir),
+		articleExtractor: new NodeArticleExtractor(),
 	});
 
 	return {

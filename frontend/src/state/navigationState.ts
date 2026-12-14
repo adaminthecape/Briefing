@@ -1,12 +1,13 @@
 import { readonly, ref } from 'vue';
 
 export type ActiveView =
+	| 'briefing'
 	| 'home'
 	| 'chat'
 	| 'voice-test'
 	| 'settings';
 
-const activeView = ref<ActiveView>('home');
+const activeView = ref<ActiveView>('briefing');
 
 export function navigateTo(view: ActiveView): void {
 	activeView.value = view;

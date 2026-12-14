@@ -14,6 +14,7 @@ import { useNavigationState, type ActiveView } from '@/state/navigationState.js'
 import { useSidebarShellState } from '@/state/sidebarShellState.js';
 import { useThemeState } from '@/state/themeState.js';
 import { useWelcomeState } from '@/state/welcomeState.js';
+import BriefingView from '@/views/BriefingView.vue';
 import ChatView from '@/views/ChatView.vue';
 import HomeView from '@/views/HomeView.vue';
 import SettingsView from '@/views/SettingsView.vue';
@@ -46,6 +47,7 @@ const {
 } = useEasySetupState();
 
 const VIEW_LABELS: Record<ActiveView, { label: string; icon: BottomNavBreadcrumbItem['icon'] }> = {
+	briefing: { label: 'Audio Briefing', icon: 'volume-high' },
 	home: { label: 'Home', icon: 'file' },
 	chat: { label: 'AI Chat', icon: 'ai' },
 	'voice-test': { label: 'Voice Test', icon: 'volume-high' },
@@ -171,8 +173,9 @@ onMounted(() => {
 			/>
 		</template>
 
+		<BriefingView v-if="activeView === 'briefing'" />
 		<HomeView
-			v-if="activeView === 'home'"
+			v-else-if="activeView === 'home'"
 			:selected-integration-id="appState.selectedIntegrationId"
 			:selected-model="appState.selectedModel"
 			@navigate="handleNavigate"

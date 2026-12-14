@@ -2,6 +2,7 @@ import type { AppConfig, AppConfigStore, SyncConfig } from '../config/app-config
 import type { ChatMessage, LlmClient } from '../llm/openai.js';
 import type { ToolContext, ToolRegistry } from '../llm/tools/index.js';
 import type {
+	ArticleExtractor,
 	CredentialStore,
 	FileSystemInterface,
 	FolderInspector,
@@ -23,6 +24,7 @@ export interface AppServiceDeps {
 	fs: FileSystemInterface;
 	folderInspector: FolderInspector;
 	stt?: SttClient;
+	articleExtractor?: ArticleExtractor;
 }
 
 export interface ChatToolEvent {
@@ -60,6 +62,7 @@ export class AppService {
 	readonly fs: FileSystemInterface;
 	readonly folderInspector: FolderInspector;
 	readonly stt?: SttClient;
+	readonly articleExtractor?: ArticleExtractor;
 	private cachedToken: { key: string; token: string; expiresAt: number } | null = null;
 	private activeJournal: { key: string; journal: SyncJournal; trackedFs: SyncTrackingFs } | null =
 		null;
@@ -71,6 +74,7 @@ export class AppService {
 		this.fs = deps.fs;
 		this.folderInspector = deps.folderInspector;
 		this.stt = deps.stt;
+		this.articleExtractor = deps.articleExtractor;
 	}
 
 	async getAppConfig(): Promise<AppConfig> {

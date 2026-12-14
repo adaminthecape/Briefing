@@ -1,0 +1,9 @@
+name = "article-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+# Comma-separated origins allowed to call this proxy.
+# Replace or append your deployed web demo origin (e.g. https://audio-briefing.pages.dev).
+ALLOWED_ORIGINS = "http://localhost:3161,http://127.0.0.1:3161,https://adaminthecape.github.io/Briefing"
+RATE_LIMIT_PER_MIN = "30"
