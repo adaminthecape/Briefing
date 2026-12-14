@@ -1,7 +1,7 @@
 import { computed, readonly, ref, watch } from 'vue';
 import { emptyAppConfig, saveAppSettings, useSettingsState } from '@/state/settingsState.js';
 
-const DESKTOP_BREAKPOINT_QUERY = '(min-width: 768px)';
+const DESKTOP_BREAKPOINT_QUERY = '(min-width: 1024px)';
 
 const isOpen = ref(false);
 const isDesktopViewport = ref(getInitialDesktopViewport());

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import {
 	ChatHistoryStore,
 	ChatThreadStore,
@@ -78,12 +78,23 @@ const props = withDefaults(
 
 const appState = useAppState();
 
+const WIDE_CHAT_QUERY = '(min-width: 768px)';
+
+function isWideChatViewport(): boolean {
+	if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+		return true;
+	}
+	return window.matchMedia(WIDE_CHAT_QUERY).matches;
+}
+
 const threads = ref<ChatThreadMeta[]>([]);
 const activeThreadId = ref<string | null>(null);
-const threadsOpen = ref(props.defaultThreadsOpen);
+const threadsOpen = ref(props.defaultThreadsOpen && isWideChatViewport());
 const showEasySetup = ref(false);
 const showSystemPromptModal = ref(false);
 const systemPromptDraft = ref('');
+let wideMediaQuery: MediaQueryList | null = null;
+let onWideMediaChange: ((event: MediaQueryListEvent) => void) | null = null;
 
 const activeThread = computed(
 	() => threads.value.find((t) => t.id === activeThreadId.value) ?? null,
@@ -334,6 +345,19 @@ async function handleAddInBrowser(model: string): Promise<void> {
 
 onMounted(() => {
 	void chat.load();
+	if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+		wideMediaQuery = window.matchMedia(WIDE_CHAT_QUERY);
+		onWideMediaChange = (event: MediaQueryListEvent) => {
+			threadsOpen.value = event.matches ? props.defaultThreadsOpen : false;
+		};
+		wideMediaQuery.addEventListener('change', onWideMediaChange);
+	}
+});
+
+onUnmounted(() => {
+	if (wideMediaQuery && onWideMediaChange) {
+		wideMediaQuery.removeEventListener('change', onWideMediaChange);
+	}
 });
 </script>
 
@@ -526,6 +550,10 @@ onMounted(() => {
 @media (max-width: 768px) {
 	.chat-workspace-body {
 		flex-direction: column;
+	}
+
+	.inline-model-picker {
+		display: none;
 	}
 }
 </style>
