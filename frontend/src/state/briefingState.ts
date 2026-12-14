@@ -10,6 +10,7 @@ import {
 	type BriefingListItem,
 	type BriefingRecord,
 } from '../../../src/core/briefing/index.js';
+import { isKeylessLlmBackend } from '../../../src/core/llm/backend.js';
 import type { ChatMessage } from '../../../src/core/llm/openai.js';
 import {
 	BriefingTtsPlayer,
@@ -162,7 +163,7 @@ async function upgradeSummaryInBackground(record: BriefingRecord): Promise<void>
 	try {
 		const service = await getAppService();
 		const agent = await service.config.getAgentSettings();
-		if (!agent.model || (agent.backend !== 'in-browser' && !agent.baseUrl)) {
+		if (!agent.model || (!isKeylessLlmBackend(agent.backend) && !agent.baseUrl)) {
 			summaryStatus.value = 'fallback';
 			return;
 		}

@@ -189,6 +189,24 @@ describe('BrowserCloudDemoLlmClient', () => {
 });
 
 describe('ensureDefaultBrowserIntegration with cloud-demo', () => {
+	it('auto-provisions both in-browser and cloud-demo on fresh web demo while keeping in-browser selected', async () => {
+		const config = new AppConfigStore(new MemorySettingsStore(null), new EmptyCredentialStore());
+
+		const result = await ensureDefaultBrowserIntegration(config, {
+			cloudDemoEnabled: true,
+			cloudDemoDefaultModel: '@cf/meta/llama-3.1-8b-instruct-fast',
+		});
+
+		expect(result.integrations['in-browser']?.backend).toBe('in-browser');
+		expect(result.integrations['cloud-demo']).toEqual({
+			backend: 'cloud-demo',
+			base_url: '',
+			api_key_ref: '',
+			model: '@cf/meta/llama-3.1-8b-instruct-fast',
+		});
+		expect(result.selected_integration).toBe('in-browser');
+	});
+
 	it('preserves selected cloud-demo integration when cloudDemoEnabled is true', async () => {
 		const saved: AppConfig = {
 			integrations: {

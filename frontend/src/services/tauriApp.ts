@@ -47,6 +47,7 @@ export function getTauriApp(): Promise<AppRuntime> {
 				cloudDemo: demoConfig
 					? {
 							baseUrl: demoConfig.baseUrl,
+							defaultModel: demoConfig.defaultModel,
 							getSessionToken: demoConfig.turnstileSiteKey
 								? getCloudDemoSessionToken
 								: undefined,

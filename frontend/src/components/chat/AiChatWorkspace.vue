@@ -35,6 +35,7 @@ import { getCloudDemoConfig } from '@/services/cloudDemo.js';
 import { getAppService } from '@/services/tauriApp.js';
 import { useAppState } from '@/state/appState.js';
 import { createChatController, type ChatStreamCallbacks } from '@/state/chatState.js';
+import { useCloudDemoBannerState } from '@/state/cloudDemoBannerState.js';
 
 const props = withDefaults(
 	defineProps<{
@@ -132,6 +133,10 @@ const hasConfiguredModel = computed(
 );
 
 const cloudDemoConfig = getCloudDemoConfig();
+const {
+	dismissed: cloudDemoBannerDismissed,
+	dismiss: dismissCloudDemoBanner,
+} = useCloudDemoBannerState();
 
 const isUsingCloudDemo = computed(() => {
 	const id = appState.state.selectedIntegrationId;
@@ -619,9 +624,11 @@ onUnmounted(() => {
 		</UiBanner>
 
 		<UiBanner
-			v-else-if="isUsingCloudDemo"
+			v-else-if="isUsingCloudDemo && !cloudDemoBannerDismissed"
 			variant="info"
+			:dismissible="true"
 			message="Cloud Demo AI active — chat messages and attached articles are sent to Cloudflare Workers AI (not logged, shared daily free quota). Avoid sensitive data."
+			@dismiss="dismissCloudDemoBanner"
 		>
 			<UiButton
 				v-if="inBrowserIntegrationId"

@@ -1,4 +1,8 @@
 import { AppConfigStore, type AppConfig } from '../core/config/app-config.js';
+import {
+	CLOUD_DEMO_INTEGRATION_ID,
+	DEFAULT_CLOUD_DEMO_MODEL,
+} from '../core/llm/cloud-demo.js';
 import { LOCAL_MODEL_PRESETS } from '../core/llm/local/client.js';
 import { ModelLoadTracker } from '../core/llm/local/model-load.js';
 import { RoutingLlmClient, type LlmClientsByBackend } from '../core/llm/router.js';
@@ -28,22 +32,26 @@ const DEFAULT_BROWSER_INTEGRATION_ID = 'in-browser';
 
 export interface BrowserAppOptions {
 	/** Optional Cloudflare Workers AI demo proxy config (web demo only). */
-	cloudDemo?: CloudDemoClientOptions | null;
+	cloudDemo?: (CloudDemoClientOptions & { defaultModel?: string }) | null;
 }
 
 /**
- * Ensures browser mode always has an `'in-browser'` AI integration configured, and selects it
- * unless the user already has a valid browser-supported integration (`'in-browser'`, or
- * `'cloud-demo'` when the Cloud Demo proxy is enabled in this build) selected.
+ * Ensures browser mode always has an `'in-browser'` AI integration configured, automatically
+ * provisions the `'cloud-demo'` integration when enabled for the web demo, and keeps a valid
+ * browser-supported integration selected (`'in-browser'` by default, or `'cloud-demo'` if the
+ * user has selected it and it is enabled in this build).
  */
 export async function ensureDefaultBrowserIntegration(
 	config: AppConfigStore,
-	options: { cloudDemoEnabled?: boolean } = {},
+	options: { cloudDemoEnabled?: boolean; cloudDemoDefaultModel?: string } = {},
 ): Promise<AppConfig> {
 	const hasSaved = await config.hasSaved();
 	const current = await config.get();
 	const existingInBrowser = Object.entries(current.integrations).find(
 		([, item]) => item.backend === 'in-browser',
+	);
+	const existingCloudDemo = Object.entries(current.integrations).find(
+		([, item]) => item.backend === 'cloud-demo',
 	);
 
 	const selected = current.selected_integration
@@ -54,24 +62,36 @@ export async function ensureDefaultBrowserIntegration(
 		selected?.backend === 'in-browser' ||
 		(options.cloudDemoEnabled === true && selected?.backend === 'cloud-demo');
 
-	if (existingInBrowser && selectedIsValidBrowserBackend) {
+	const needsInBrowser = !existingInBrowser;
+	const needsCloudDemo = options.cloudDemoEnabled === true && !existingCloudDemo;
+
+	if (!needsInBrowser && !needsCloudDemo && selectedIsValidBrowserBackend) {
 		return current;
 	}
 
 	const defaultModel = LOCAL_MODEL_PRESETS[0]?.id ?? 'HuggingFaceTB/SmolLM2-135M-Instruct';
 	const integrationId = existingInBrowser?.[0] ?? DEFAULT_BROWSER_INTEGRATION_ID;
-	const baseIntegrations = hasSaved ? current.integrations : {};
-	const nextIntegrations = existingInBrowser
-		? current.integrations
-		: {
-				...baseIntegrations,
-				[integrationId]: {
-					backend: 'in-browser' as const,
-					base_url: '',
-					api_key_ref: '',
-					model: defaultModel,
-				},
-			};
+	const nextIntegrations: AppConfig['integrations'] = {
+		...(hasSaved ? current.integrations : {}),
+	};
+
+	if (needsInBrowser) {
+		nextIntegrations[integrationId] = {
+			backend: 'in-browser',
+			base_url: '',
+			api_key_ref: '',
+			model: defaultModel,
+		};
+	}
+
+	if (needsCloudDemo) {
+		nextIntegrations[CLOUD_DEMO_INTEGRATION_ID] = {
+			backend: 'cloud-demo',
+			base_url: '',
+			api_key_ref: '',
+			model: options.cloudDemoDefaultModel?.trim() || DEFAULT_CLOUD_DEMO_MODEL,
+		};
+	}
 
 	const nextConfig: AppConfig = {
 		...current,
@@ -114,7 +134,10 @@ export async function createBrowserApp(options: BrowserAppOptions = {}): Promise
 		articleExtractor: new BrowserArticleExtractor(),
 	});
 
-	await ensureDefaultBrowserIntegration(config, { cloudDemoEnabled });
+	await ensureDefaultBrowserIntegration(config, {
+		cloudDemoEnabled,
+		cloudDemoDefaultModel: options.cloudDemo?.defaultModel,
+	});
 
 	return {
 		service,

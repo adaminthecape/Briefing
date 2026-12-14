@@ -248,7 +248,7 @@ export class AppService {
 				'invalid',
 			);
 		}
-		if (agent.backend !== 'in-browser') {
+		if (!isKeylessLlmBackend(agent.backend)) {
 			const trimmedUrl = agent.baseUrl.trim();
 			if (!trimmedUrl) {
 				throw new AppError(

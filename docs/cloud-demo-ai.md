@@ -81,7 +81,7 @@ Because `prepbench` shares the same host-agnostic template structure (`src/core/
 3. `src/core/config/app-config.ts`
    - Update `integrationSchema` `.superRefine(...)` to use `!isKeylessLlmBackend(integration.backend)`.
 4. `src/core/service/app-service.ts`
-   - Update `modelChoices()` to check `!isKeylessLlmBackend(agent.backend) && !agent.baseUrl`.
+   - Update both `modelChoices()` and `chat()` to check `!isKeylessLlmBackend(agent.backend)` before requiring `baseUrl`.
 5. `src/core/llm/local/advisor.ts`
    - Update `describeModel()` to recognize `CLOUD_DEMO_MODEL_PRESETS` (label, `0 MB` cloud hosted, summary).
 
@@ -91,9 +91,9 @@ Because `prepbench` shares the same host-agnostic template structure (`src/core/
 7. `src/browser/llm/index.ts`
    - Export `createCloudDemoLlmClient`, `BrowserCloudDemoLlmClient`, and `CloudDemoClientOptions`.
 8. `src/browser/composition.ts`
-   - Accept optional `BrowserAppOptions` (`cloudDemo?: CloudDemoClientOptions | null`) in `createBrowserApp()`.
+   - Accept optional `BrowserAppOptions` (`cloudDemo?: (CloudDemoClientOptions & { defaultModel?: string }) | null`) in `createBrowserApp()`.
    - Register `'cloud-demo'` in `RoutingLlmClient` only when `cloudDemo?.baseUrl` is configured.
-   - Update `ensureDefaultBrowserIntegration()` to preserve a selected `'cloud-demo'` integration when `cloudDemoEnabled` is `true`, and fall back to `'in-browser'` otherwise.
+   - Update `ensureDefaultBrowserIntegration()` to auto-provision the `'cloud-demo'` integration alongside `'in-browser'` when `cloudDemoEnabled` is `true` (keeping `'in-browser'` selected by default unless `'cloud-demo'` is already selected).
 
 ### Frontend (`frontend/src/`)
 9. `frontend/src/services/cloudDemo.ts` *(new file)*
@@ -101,17 +101,19 @@ Because `prepbench` shares the same host-agnostic template structure (`src/core/
    - Provide optional Turnstile script loader + `/auth/session` token exchange (`getCloudDemoSessionToken()`).
 10. `frontend/src/services/tauriApp.ts`
     - Pass `getCloudDemoConfig()` into `createBrowserApp({ cloudDemo: ... })`.
-11. `frontend/src/state/integrationState.ts`
-    - Use `isKeylessLlmBackend(backend)` in `normalizeIntegration()`.
+11. `frontend/src/state/integrationState.ts` & `frontend/src/state/briefingState.ts`
+    - Use `isKeylessLlmBackend(backend)` in `normalizeIntegration()` and any background summary/AI checks (`briefingState.ts`) so `'cloud-demo'` does not require `baseUrl`.
     - Permit `'cloud-demo'` in browser mode only when `isCloudDemoAvailable()` is `true` (and no `apiKey` is supplied).
 12. `frontend/src/components/settings/IntegrationForm.vue` & `IntegrationList.vue`
     - Add `'cloud-demo'` backend label, model preset dropdown, and hide base URL / API key fields using `isKeylessLlmBackend`.
 13. `frontend/src/components/common/EasyAiSetupModal.vue`
     - Add optional `cloudDemoAvailable` and `cloudDemoDefaultModel` props and `enableCloudDemo` emit.
     - Render the opt-in **Cloud Demo AI (Low-Spec Fallback)** card with a `UiBanner` privacy/quota disclaimer and consent checkbox.
-14. `frontend/src/App.vue` & `frontend/src/components/chat/AiChatWorkspace.vue`
+14. `frontend/src/state/cloudDemoBannerState.ts` *(new file)*
+    - Persisted `localStorage` dismissal state (`<app>.cloud_demo_banner_dismissed`) for the Cloud Demo AI chat notice banner.
+15. `frontend/src/App.vue` & `frontend/src/components/chat/AiChatWorkspace.vue`
     - Pass `cloudDemoConfig` props to `EasyAiSetupModal` and handle `@enable-cloud-demo`.
-    - Display a persistent `UiBanner` in `AiChatWorkspace.vue` whenever `backend === 'cloud-demo'` is active, with a quick **Switch to Local AI** button.
+    - Display a dismissible `UiBanner` in `AiChatWorkspace.vue` whenever `backend === 'cloud-demo'` is active (remembering dismissal via `useCloudDemoBannerState()`), with a quick **Switch to Local AI** button.
 
 ### Worker, CI & Tests
 15. `workers/demo-ai-proxy/` *(new directory: `wrangler.jsonc`, `package.json`, `tsconfig.json`, `src/index.ts`)*
