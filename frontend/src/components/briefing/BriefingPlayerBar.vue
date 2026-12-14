@@ -187,14 +187,12 @@ onUnmounted(() => {
 				</div>
 			</div>
 
-			<div v-if="ttsBusy" class="tts-status-row">
-				<span class="tts-status-label">{{ ttsStatusLabel ?? 'Preparing voice…' }}</span>
-				<UiProgressBar
-					:value="ttsProgress"
-					:label="ttsStatusLabel ?? 'Preparing voice…'"
-				/>
-			</div>
-			<UiProgressBar v-else :value="progressPercent" label="Playback progress" />
+			<UiProgressBar
+				:value="ttsBusy ? ttsProgress : progressPercent"
+				:label="ttsBusy ? (ttsStatusLabel ?? 'Preparing voice…') : 'Playback progress'"
+				:inline-text="ttsBusy ? (ttsStatusLabel ?? 'Preparing voice…') : null"
+				compact-inline
+			/>
 		</UiCard>
 	</div>
 </template>
@@ -264,17 +262,5 @@ onUnmounted(() => {
 	border: 1px solid var(--border);
 	border-radius: var(--radius-md);
 	box-shadow: var(--shadow);
-}
-
-.tts-status-row {
-	display: flex;
-	flex-direction: column;
-	gap: 0.2rem;
-}
-
-.tts-status-label {
-	font-size: 0.76rem;
-	color: var(--text);
-	opacity: 0.85;
 }
 </style>
