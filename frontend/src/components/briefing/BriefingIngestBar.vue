@@ -69,11 +69,11 @@ function formatLibraryLabel(item: BriefingListItem): string {
 						<UiButton
 							type="submit"
 							variant="primary"
-							icon="play"
+							icon="generate"
 							:loading="isLoading"
 							:disabled="isLoading || !urlOrText.trim()"
 						>
-							Listen
+							Summarize
 						</UiButton>
 						<UiButton
 							type="button"
