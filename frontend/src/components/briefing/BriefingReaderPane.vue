@@ -61,7 +61,7 @@ function handleChapterClick(index: number): void {
 </script>
 
 <template>
-	<UiCard class="reader-card" padding="md">
+	<UiCard class="reader-card" padding="sm">
 		<div class="reader-header">
 			<div class="reader-title-block">
 				<UiHeading :level="2" :subtitle="article.byline || article.siteName || article.sourceUrl">

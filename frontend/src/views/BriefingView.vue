@@ -123,8 +123,8 @@ onMounted(() => {
 .briefing-view {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-md);
-	padding: var(--space-md);
+	gap: var(--space-sm);
+	padding: 0 var(--space-lg) var(--space-lg);
 	max-width: 1240px;
 	margin: 0 auto;
 	width: 100%;
@@ -134,7 +134,7 @@ onMounted(() => {
 .workspace-grid {
 	display: grid;
 	grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
-	gap: var(--space-md);
+	gap: var(--space-sm);
 	align-items: start;
 }
 

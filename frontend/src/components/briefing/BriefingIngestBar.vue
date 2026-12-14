@@ -8,6 +8,7 @@ import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
 import UiInput from '@/components/ui/UiInput.vue';
 import UiProgressBar from '@/components/ui/UiProgressBar.vue';
+import UiSelect from '@/components/ui/UiSelect.vue';
 import UiTextarea from '@/components/ui/UiTextarea.vue';
 
 const props = defineProps<{
@@ -55,10 +56,22 @@ function handleSubmit(): void {
 function handleToggleFallback(): void {
 	showFallback.value = !showFallback.value;
 }
+
+function handleLibrarySelect(id: string): void {
+	if (id && id !== props.activeArticleId) {
+		emit('selectArticle', id);
+	}
+}
+
+function formatLibraryLabel(item: BriefingListItem): string {
+	const mins = Math.max(1, Math.round(item.estimatedListenSeconds / 60));
+	const suffix = item.estimatedListenSeconds < 60 ? `${item.estimatedListenSeconds}s` : `${mins}m`;
+	return `${item.title} (${suffix})`;
+}
 </script>
 
 <template>
-	<UiCard class="ingest-card" padding="md">
+	<UiCard class="ingest-card" padding="sm">
 		<form class="ingest-form" @submit.prevent="handleSubmit">
 			<div class="ingest-row">
 				<div class="ingest-input-wrap">
@@ -114,18 +127,23 @@ function handleToggleFallback(): void {
 		/>
 
 		<div class="ingest-footer">
-			<div v-if="articles.length > 0" class="sample-chips" role="list" aria-label="Saved and sample briefings">
-				<span class="chips-label">Library:</span>
-				<UiButton
-					v-for="item in articles"
-					:key="item.id"
-					size="sm"
-					:variant="item.id === activeArticleId ? 'primary' : 'secondary'"
-					:active="item.id === activeArticleId"
-					@click="emit('selectArticle', item.id)"
-				>
-					{{ item.title }}
-				</UiButton>
+			<div v-if="articles.length > 0" class="library-select-row">
+				<span class="chips-label">Library ({{ articles.length }})</span>
+				<div class="library-select-wrap">
+					<UiSelect
+						:model-value="activeArticleId ?? ''"
+						size="sm"
+						aria-label="Saved and sample briefings"
+						@update:model-value="handleLibrarySelect"
+					>
+						<option v-if="!activeArticleId" value="" disabled>
+							Choose an article…
+						</option>
+						<option v-for="item in articles" :key="item.id" :value="item.id">
+							{{ formatLibraryLabel(item) }}
+						</option>
+					</UiSelect>
+				</div>
 			</div>
 
 			<UiBadge variant="accent">
@@ -139,19 +157,19 @@ function handleToggleFallback(): void {
 .ingest-card {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-sm);
+	gap: var(--space-xs);
 }
 
 .ingest-form {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-sm);
+	gap: var(--space-xs);
 }
 
 .ingest-row {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--space-sm);
+	gap: var(--space-xs);
 	align-items: center;
 }
 
@@ -174,22 +192,29 @@ function handleToggleFallback(): void {
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: var(--space-sm);
+	gap: var(--space-xs);
 	padding-top: var(--space-xs);
 	border-top: 1px solid var(--border);
 }
 
-.sample-chips {
+.library-select-row {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--space-xs);
+	flex: 1 1 240px;
+	min-width: 0;
+}
+
+.library-select-wrap {
+	flex: 1 1 auto;
+	min-width: 0;
+	max-width: 26rem;
 }
 
 .chips-label {
-	font-size: 0.8rem;
+	font-size: 0.78rem;
 	font-weight: 600;
 	color: var(--text);
-	margin-right: var(--space-xs);
+	white-space: nowrap;
 }
 </style>

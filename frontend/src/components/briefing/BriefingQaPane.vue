@@ -43,7 +43,7 @@ function handleStarterClick(prompt: string): void {
 </script>
 
 <template>
-	<UiCard class="qa-card" padding="md">
+	<UiCard class="qa-card" padding="sm">
 		<div class="qa-header">
 			<UiHeading :level="3" :subtitle="`Grounded Q&A on ${articleTitle}`">
 				Ask the Article

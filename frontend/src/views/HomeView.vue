@@ -79,7 +79,7 @@ const QUICK_ACTIONS: QuickActionCard[] = [
 			<UiCard
 				v-for="item in QUICK_ACTIONS"
 				:key="item.view"
-				padding="md"
+				padding="sm"
 				class="quick-action-card"
 			>
 				<div class="card-body">
@@ -104,24 +104,25 @@ const QUICK_ACTIONS: QuickActionCard[] = [
 .home-view {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-lg);
+	gap: var(--space-md);
 	max-width: 960px;
 	width: 100%;
 	margin: 0 auto;
-	padding: var(--space-lg) var(--space-md);
+	padding: 0 var(--space-lg) var(--space-lg);
+	box-sizing: border-box;
 }
 
 .quick-actions-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-	gap: var(--space-md);
+	gap: var(--space-sm);
 }
 
 .quick-action-card {
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
-	gap: var(--space-md);
+	gap: var(--space-sm);
 }
 
 .card-body {

@@ -6,12 +6,14 @@ withDefaults(
 		ariaLabel?: string;
 		disabled?: boolean;
 		id?: string;
+		size?: 'sm' | 'md';
 	}>(),
 	{
 		label: undefined,
 		ariaLabel: undefined,
 		disabled: false,
 		id: undefined,
+		size: 'md',
 	},
 );
 
@@ -34,6 +36,7 @@ function onChange(event: Event): void {
 			:disabled="disabled"
 			:aria-label="ariaLabel"
 			class="ui-select"
+			:class="{ sm: size === 'sm' }"
 			@change="onChange"
 		>
 			<slot />
@@ -67,6 +70,11 @@ function onChange(event: Event): void {
 	font-size: 0.9rem;
 	cursor: pointer;
 	transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.ui-select.sm {
+	padding: var(--space-xs) var(--space-sm);
+	font-size: 0.82rem;
 }
 
 .ui-select:focus-visible {

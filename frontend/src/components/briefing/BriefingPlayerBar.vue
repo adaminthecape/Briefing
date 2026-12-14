@@ -109,8 +109,8 @@ function handleVoiceChange(value: string): void {
 					<UiBadge variant="default">
 						{{
 							mode === 'briefing'
-								? '60s Briefing'
-								: `Section ${activeSectionIndex + 1} / ${Math.max(1, totalSections)}`
+								? '60s'
+								: `${activeSectionIndex + 1}/${Math.max(1, totalSections)}`
 						}}
 					</UiBadge>
 				</div>
@@ -123,7 +123,7 @@ function handleVoiceChange(value: string): void {
 							:active="mode === 'briefing'"
 							@click="emit('changeMode', 'briefing')"
 						>
-							60s Briefing
+							Briefing
 						</UiButton>
 						<UiButton
 							size="sm"
@@ -131,13 +131,14 @@ function handleVoiceChange(value: string): void {
 							:active="mode === 'full'"
 							@click="emit('changeMode', 'full')"
 						>
-							Full Article
+							Full
 						</UiButton>
 					</div>
 
 					<div class="voice-select-wrap">
 						<UiSelect
 							:model-value="selectedVoice"
+							size="sm"
 							aria-label="Voice"
 							@update:model-value="handleVoiceChange"
 						>
@@ -153,6 +154,7 @@ function handleVoiceChange(value: string): void {
 					<div class="speed-select-wrap">
 						<UiSelect
 							:model-value="String(playbackRate)"
+							size="sm"
 							aria-label="Playback speed"
 							@update:model-value="handleRateChange"
 						>
@@ -164,11 +166,13 @@ function handleVoiceChange(value: string): void {
 				</div>
 			</div>
 
-			<UiProgressBar
-				v-if="ttsBusy"
-				:value="ttsProgress"
-				:label="ttsStatusLabel ?? 'Preparing voice…'"
-			/>
+			<div v-if="ttsBusy" class="tts-status-row">
+				<span class="tts-status-label">{{ ttsStatusLabel ?? 'Preparing voice…' }}</span>
+				<UiProgressBar
+					:value="ttsProgress"
+					:label="ttsStatusLabel ?? 'Preparing voice…'"
+				/>
+			</div>
 			<UiProgressBar v-else :value="progressPercent" label="Playback progress" />
 		</UiCard>
 	</div>
@@ -180,7 +184,7 @@ function handleVoiceChange(value: string): void {
 	top: 0;
 	z-index: 10;
 	background: var(--bg);
-	padding-block: var(--space-xs);
+	padding-block: 0;
 }
 
 .player-card {
@@ -194,13 +198,13 @@ function handleVoiceChange(value: string): void {
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: var(--space-sm);
+	gap: var(--space-xs);
 }
 
 .transport-controls {
 	display: flex;
 	align-items: center;
-	gap: var(--space-xs);
+	gap: 0.2rem;
 }
 
 .player-meta {
@@ -208,12 +212,12 @@ function handleVoiceChange(value: string): void {
 	align-items: center;
 	gap: var(--space-xs);
 	min-width: 0;
-	flex: 1 1 180px;
+	flex: 1 1 130px;
 }
 
 .player-title {
 	font-weight: 600;
-	font-size: 0.9rem;
+	font-size: 0.84rem;
 	color: var(--text-h);
 	white-space: nowrap;
 	overflow: hidden;
@@ -230,15 +234,26 @@ function handleVoiceChange(value: string): void {
 .mode-switch {
 	display: flex;
 	align-items: center;
-	gap: var(--space-xs);
+	gap: 0.15rem;
 }
 
 .voice-select-wrap {
-	min-width: 11rem;
-	max-width: 15rem;
+	width: 10.5rem;
 }
 
 .speed-select-wrap {
-	width: 5.25rem;
+	width: 4.25rem;
+}
+
+.tts-status-row {
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+}
+
+.tts-status-label {
+	font-size: 0.76rem;
+	color: var(--text);
+	opacity: 0.85;
 }
 </style>
