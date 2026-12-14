@@ -23,6 +23,7 @@ import {
 	faCopy,
 	faCrosshairs,
 	faCubes,
+	faDatabase,
 	faFileLines,
 	faFloppyDisk,
 	faFolder,
@@ -76,6 +77,7 @@ library.add(
 	faCopy,
 	faCrosshairs,
 	faCubes,
+	faDatabase,
 	faFileLines,
 	faFloppyDisk,
 	faFolder,
@@ -127,6 +129,7 @@ export type AppIconName =
 	| 'category'
 	| 'chat'
 	| 'copy'
+	| 'database'
 	| 'task'
 	| 'workspace'
 	| 'mic'
@@ -173,6 +176,7 @@ const ICON_MAP: Record<AppIconName, [string, string]> = {
 	category: ['fas', 'boxes-stacked'],
 	chat: ['fas', 'comments'],
 	copy: ['fas', 'copy'],
+	database: ['fas', 'database'],
 	task: ['fas', 'crosshairs'],
 	workspace: ['fas', 'cubes'],
 	mic: ['fas', 'microphone'],
