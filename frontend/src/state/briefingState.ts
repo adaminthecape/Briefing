@@ -2,6 +2,7 @@ import { computed, reactive, readonly, ref } from 'vue';
 import { ArticleFetchError, extractArticleInDom } from '../../../src/browser/article/extractor.js';
 import {
 	BriefingStore,
+	buildArticleQaContext,
 	buildExtractiveSummary,
 	createSampleBriefings,
 	generateBriefingSummary,
@@ -9,7 +10,6 @@ import {
 	type BriefingListItem,
 	type BriefingRecord,
 } from '../../../src/core/briefing/index.js';
-import { createArticleToolRegistry, type BriefingToolContext } from '../../../src/core/llm/tools/article.js';
 import type { ChatMessage } from '../../../src/core/llm/openai.js';
 import { BriefingTtsPlayer, type PlaybackStatus, type SpeechSegment } from '../services/briefingPlayer.js';
 import { getAppService } from '../services/tauriApp.js';
@@ -409,10 +409,9 @@ export async function askQuestion(question: string): Promise<void> {
 	qaMessages.value = [...qaMessages.value, userMsg];
 
 	const assistantMsgId = `a-${Date.now()}`;
-	const toolNames: string[] = [];
 	qaMessages.value = [
 		...qaMessages.value,
-		{ id: assistantMsgId, role: 'assistant', content: '', toolNames: [] },
+		{ id: assistantMsgId, role: 'assistant', content: '' },
 	];
 
 	try {
@@ -421,24 +420,15 @@ export async function askQuestion(question: string): Promise<void> {
 			.slice(0, -1)
 			.map((m) => ({ role: m.role, content: m.content }));
 
-		const toolContext: BriefingToolContext = {
-			fs: await service.getTrackedFs(),
-			activeBriefingId: activeArticle.value.id,
-		};
+		const qaContext = buildArticleQaContext(activeArticle.value, trimmed);
 
 		const result = await service.chat(history, {
 			systemPrompt: [
 				`You are a concise, grounded reading assistant answering questions about the article "${activeArticle.value.title}".`,
-				'Always use list_article_sections, search_article, or read_article_section to verify details before answering.',
-				'Cite section numbers or headings when helpful, and state clearly if the article does not cover the question.',
-			].join(' '),
-			tools: createArticleToolRegistry(),
-			toolContext,
-			onToolCall: (event) => {
-				if (!toolNames.includes(event.name)) {
-					toolNames.push(event.name);
-				}
-			},
+				'Answer using only the article content provided below. Cite section numbers or headings when helpful, and state clearly if the article does not cover the question.',
+				'',
+				qaContext.contextText,
+			].join('\n'),
 			onContentDelta: (delta) => {
 				qaMessages.value = qaMessages.value.map((m) =>
 					m.id === assistantMsgId ? { ...m, content: m.content + delta } : m,
@@ -446,15 +436,19 @@ export async function askQuestion(question: string): Promise<void> {
 			},
 		});
 
-		qaMessages.value = qaMessages.value.map((m) =>
-			m.id === assistantMsgId
-				? {
-						...m,
-						content: result.reply || m.content || 'No response generated.',
-						toolNames: [...toolNames],
-					}
-				: m,
-		);
+		qaMessages.value = qaMessages.value.map((m) => {
+			if (m.id !== assistantMsgId) return m;
+			const finalContent =
+				result.reply.trim().length > 0
+					? result.reply
+					: m.content.trim().length > 0
+						? m.content
+						: 'No response generated.';
+			return {
+				...m,
+				content: finalContent,
+			};
+		});
 	} catch (err) {
 		qaError.value = err instanceof Error ? err.message : String(err);
 		qaMessages.value = qaMessages.value.filter((m) => m.id !== assistantMsgId);

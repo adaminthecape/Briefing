@@ -108,6 +108,7 @@ describe('chat over a streaming endpoint', () => {
 			});
 
 			expect(server.requests[0].stream).toBe(true);
+			expect(server.requests[0].tool_choice).toBe('auto');
 			expect(seen.length).toBeGreaterThan(1);
 			expect(seen.join('')).toBe('Lisbon is the capital.');
 			expect(reply.content).toBe('Lisbon is the capital.');

@@ -4,6 +4,7 @@ import { createArticleToolRegistry } from '../llm/tools/article.js';
 import type { DirEntry, FileSystemInterface } from '../ports.js';
 import {
 	BriefingStore,
+	buildArticleQaContext,
 	buildExtractiveSummary,
 	chunkSectionsForSummary,
 	createSampleBriefings,
@@ -224,5 +225,26 @@ describe('article Q&A tools', () => {
 		};
 		expect(search.matches.length).toBeGreaterThan(0);
 		expect(search.matches[0].matchedTerms).toBeGreaterThan(0);
+	});
+});
+
+describe('buildArticleQaContext', () => {
+	it('includes the full article when within the word budget', () => {
+		const [sample] = createSampleBriefings('2026-12-14T00:00:00.000Z');
+		const ctx = buildArticleQaContext(sample, 'What are the main counterarguments?');
+
+		expect(ctx.mode).toBe('full');
+		expect(ctx.includedSectionCount).toBe(sample.sections.length);
+		expect(ctx.contextText).toContain(`[Section 1`);
+	});
+
+	it('selects summary and relevant sections when article exceeds the word budget', () => {
+		const [sample] = createSampleBriefings('2026-12-14T00:00:00.000Z');
+		const ctx = buildArticleQaContext(sample, 'counterarguments offline conflicts', 120);
+
+		expect(ctx.mode).toBe('excerpted');
+		expect(ctx.includedSectionCount).toBeLessThan(ctx.totalSectionCount);
+		expect(ctx.contextText).toContain('Summary:');
+		expect(ctx.contextText).toContain('Relevant excerpts');
 	});
 });

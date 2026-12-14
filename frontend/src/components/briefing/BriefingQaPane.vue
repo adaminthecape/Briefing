@@ -76,7 +76,7 @@ function handleStarterClick(prompt: string): void {
 
 		<div class="qa-messages" role="log" aria-live="polite">
 			<p v-if="messages.length === 0" class="qa-empty">
-				Ask a follow-up question—your AI assistant searches and reads sections from this article before answering.
+				Ask a follow-up question—your AI assistant answers directly from the article content.
 			</p>
 			<div
 				v-for="msg in messages"

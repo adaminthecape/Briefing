@@ -13,6 +13,7 @@ export interface RecordedRequest {
 	stream: boolean;
 	messages: RecordedMessage[];
 	tools?: unknown[];
+	tool_choice?: unknown;
 	reasoning_effort?: string;
 }
 

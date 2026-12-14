@@ -110,7 +110,7 @@ export async function chat(request: ChatRequest): Promise<ChatReply> {
 				stream_options: { include_usage: true },
 				...(request.tools.length > 0 ? {
 					tools: request.tools.map(toWireTool),
-					tool_choice: 'required'
+					tool_choice: 'auto'
 				} : {}),
 				...(request.thinking === undefined
 					? {}
