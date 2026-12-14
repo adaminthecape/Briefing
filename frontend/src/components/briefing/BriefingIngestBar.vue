@@ -54,43 +54,55 @@ function formatLibraryLabel(item: BriefingListItem): string {
 </script>
 
 <template>
-	<UiCard class="ingest-card" padding="sm">
-		<form class="ingest-form" @submit.prevent="handleSubmit">
-			<div class="ingest-row">
-				<div class="ingest-input-wrap">
-					<UiInput
-						v-model="urlOrText"
-						placeholder="Paste any article URL or text..."
-						:disabled="isLoading"
-					/>
+	<div class="ingest-section">
+		<UiCard class="ingest-card" padding="sm">
+			<form class="ingest-form" @submit.prevent="handleSubmit">
+				<div class="ingest-row">
+					<div class="ingest-input-wrap">
+						<UiInput
+							v-model="urlOrText"
+							placeholder="Paste any article URL or text..."
+							:disabled="isLoading"
+						/>
+					</div>
+					<div class="ingest-actions">
+						<UiButton
+							type="submit"
+							variant="primary"
+							icon="play"
+							:loading="isLoading"
+							:disabled="isLoading || !urlOrText.trim()"
+						>
+							Listen
+						</UiButton>
+						<UiButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							:icon="isTauri ? 'file' : 'database'"
+							:aria-label="modeTitle"
+							@click="infoModalOpen = true"
+						/>
+					</div>
 				</div>
-				<UiButton
-					type="submit"
-					variant="primary"
-					icon="play"
-					:loading="isLoading"
-					:disabled="isLoading || !urlOrText.trim()"
-				>
-					Listen
-				</UiButton>
-			</div>
-		</form>
+			</form>
 
-		<UiProgressBar
-			v-if="isLoading"
-			:value="null"
-			:label="extractionStatus === 'fetching' ? 'Fetching article' : 'Extracting readable text'"
-		/>
+			<UiProgressBar
+				v-if="isLoading"
+				:value="null"
+				:label="extractionStatus === 'fetching' ? 'Fetching article' : 'Extracting readable text'"
+			/>
 
-		<UiBanner
-			v-if="extractionError"
-			:message="extractionError"
-			:variant="extractionStatus === 'blocked' ? 'warning' : 'error'"
-		/>
+			<UiBanner
+				v-if="extractionError"
+				:message="extractionError"
+				:variant="extractionStatus === 'blocked' ? 'warning' : 'error'"
+			/>
+		</UiCard>
 
-		<div class="ingest-footer">
-			<div v-if="articles.length > 0" class="library-select-row">
-				<span class="chips-label">Library ({{ articles.length }})</span>
+		<UiCard v-if="articles.length > 0" class="library-card" padding="sm">
+			<div class="library-row">
+				<span class="library-label">Library ({{ articles.length }})</span>
 				<div class="library-select-wrap">
 					<UiSelect
 						:model-value="activeArticleId ?? ''"
@@ -107,15 +119,7 @@ function formatLibraryLabel(item: BriefingListItem): string {
 					</UiSelect>
 				</div>
 			</div>
-
-			<UiButton
-				variant="ghost"
-				size="sm"
-				:icon="isTauri ? 'file' : 'database'"
-				:aria-label="modeTitle"
-				@click="infoModalOpen = true"
-			/>
-		</div>
+		</UiCard>
 
 		<UiModal
 			:open="infoModalOpen"
@@ -138,10 +142,16 @@ function formatLibraryLabel(item: BriefingListItem): string {
 				</UiButton>
 			</template>
 		</UiModal>
-	</UiCard>
+	</div>
 </template>
 
 <style scoped>
+.ingest-section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+}
+
 .ingest-card {
 	display: flex;
 	flex-direction: column;
@@ -157,42 +167,39 @@ function formatLibraryLabel(item: BriefingListItem): string {
 .ingest-row {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--space-xs);
+	gap: var(--space-sm);
 	align-items: center;
 }
 
 .ingest-input-wrap {
-	flex: 1 1 220px;
+	flex: 1 1 240px;
 }
 
-.ingest-footer {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-xs);
-	padding-top: var(--space-xs);
-	border-top: 1px solid var(--border);
-}
-
-.library-select-row {
+.ingest-actions {
 	display: flex;
 	align-items: center;
 	gap: var(--space-xs);
-	flex: 1 1 auto;
+	flex-shrink: 0;
+}
+
+.library-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
 	min-width: 0;
+}
+
+.library-label {
+	font-size: 0.82rem;
+	font-weight: 600;
+	color: var(--text-h);
+	white-space: nowrap;
+	flex-shrink: 0;
 }
 
 .library-select-wrap {
 	flex: 1 1 auto;
 	min-width: 0;
-	max-width: 28rem;
-}
-
-.chips-label {
-	font-size: 0.78rem;
-	font-weight: 600;
-	color: var(--text);
-	white-space: nowrap;
 }
 
 .mode-info-text {
