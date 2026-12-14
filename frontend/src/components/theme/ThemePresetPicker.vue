@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { resolveTheme, type SavedTheme, type ThemePreset } from '@core/config/theme.js';
-import UiBadge from '@/components/ui/UiBadge.vue';
 import DeleteButton from '@/components/common/DeleteButton.vue';
+import ThemeOptionRow from '@/components/theme/ThemeOptionRow.vue';
+import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiHeading from '@/components/ui/UiHeading.vue';
 import UiInput from '@/components/ui/UiInput.vue';
@@ -63,41 +64,52 @@ function handleSave(): void {
 				class="preset-card"
 				@click="emit('select', preset.name)"
 			>
-				<div class="preset-card-top">
-					<span class="preset-label">{{ preset.label }}</span>
-					<UiBadge v-if="preset.name === activePresetName" variant="accent">
-						{{ hasOverrides ? 'Customized' : 'Active' }}
-					</UiBadge>
-					<UiBadge v-else>{{ preset.scheme }}</UiBadge>
+				<div class="preset-card-expanded">
+					<div class="preset-card-top">
+						<span class="preset-label">{{ preset.label }}</span>
+						<UiBadge v-if="preset.name === activePresetName" variant="accent">
+							{{ hasOverrides ? 'Customized' : 'Active' }}
+						</UiBadge>
+						<UiBadge v-else>{{ preset.scheme }}</UiBadge>
+					</div>
+
+					<div class="preset-swatches" aria-hidden="true">
+						<span
+							class="swatch"
+							:style="{ backgroundColor: preset.colors.background }"
+							title="Background"
+						/>
+						<span
+							class="swatch"
+							:style="{ backgroundColor: preset.colors.surface }"
+							title="Surface"
+						/>
+						<span
+							class="swatch"
+							:style="{ backgroundColor: preset.colors.heading }"
+							title="Heading"
+						/>
+						<span
+							class="swatch"
+							:style="{ backgroundColor: preset.colors.accent }"
+							title="Accent"
+						/>
+						<span
+							class="swatch"
+							:style="{ backgroundColor: preset.colors.hover }"
+							title="Hover"
+						/>
+					</div>
 				</div>
 
-				<div class="preset-swatches" aria-hidden="true">
-					<span
-						class="swatch"
-						:style="{ backgroundColor: preset.colors.background }"
-						title="Background"
-					/>
-					<span
-						class="swatch"
-						:style="{ backgroundColor: preset.colors.surface }"
-						title="Surface"
-					/>
-					<span
-						class="swatch"
-						:style="{ backgroundColor: preset.colors.heading }"
-						title="Heading"
-					/>
-					<span
-						class="swatch"
-						:style="{ backgroundColor: preset.colors.accent }"
-						title="Accent"
-					/>
-					<span
-						class="swatch"
-						:style="{ backgroundColor: preset.colors.hover }"
-						title="Hover"
-					/>
-				</div>
+				<ThemeOptionRow
+					class="preset-card-compact"
+					:label="preset.label"
+					:colors="preset.colors"
+					:badge="preset.name === activePresetName ? (hasOverrides ? 'Customized' : 'Active') : preset.scheme"
+					:badge-variant="preset.name === activePresetName ? 'accent' : 'default'"
+					:selected="preset.name === activePresetName"
+				/>
 			</UiButton>
 
 			<div
@@ -112,38 +124,47 @@ function handleSave(): void {
 					class="preset-card saved-preset-card"
 					@click="emit('applySaved', item.id)"
 				>
-					<div class="preset-card-top saved-card-top">
-						<span class="preset-label">{{ item.entry.label }}</span>
-						<UiBadge>Custom</UiBadge>
+					<div class="preset-card-expanded">
+						<div class="preset-card-top saved-card-top">
+							<span class="preset-label">{{ item.entry.label }}</span>
+							<UiBadge>Custom</UiBadge>
+						</div>
+
+						<div class="preset-swatches" aria-hidden="true">
+							<span
+								class="swatch"
+								:style="{ backgroundColor: item.resolved.colors.background }"
+								title="Background"
+							/>
+							<span
+								class="swatch"
+								:style="{ backgroundColor: item.resolved.colors.surface }"
+								title="Surface"
+							/>
+							<span
+								class="swatch"
+								:style="{ backgroundColor: item.resolved.colors.heading }"
+								title="Heading"
+							/>
+							<span
+								class="swatch"
+								:style="{ backgroundColor: item.resolved.colors.accent }"
+								title="Accent"
+							/>
+							<span
+								class="swatch"
+								:style="{ backgroundColor: item.resolved.colors.hover }"
+								title="Hover"
+							/>
+						</div>
 					</div>
 
-					<div class="preset-swatches" aria-hidden="true">
-						<span
-							class="swatch"
-							:style="{ backgroundColor: item.resolved.colors.background }"
-							title="Background"
-						/>
-						<span
-							class="swatch"
-							:style="{ backgroundColor: item.resolved.colors.surface }"
-							title="Surface"
-						/>
-						<span
-							class="swatch"
-							:style="{ backgroundColor: item.resolved.colors.heading }"
-							title="Heading"
-						/>
-						<span
-							class="swatch"
-							:style="{ backgroundColor: item.resolved.colors.accent }"
-							title="Accent"
-						/>
-						<span
-							class="swatch"
-							:style="{ backgroundColor: item.resolved.colors.hover }"
-							title="Hover"
-						/>
-					</div>
+					<ThemeOptionRow
+						class="preset-card-compact"
+						:label="item.entry.label"
+						:colors="item.resolved.colors"
+						badge="Custom"
+					/>
 				</UiButton>
 
 				<DeleteButton
@@ -208,6 +229,18 @@ function handleSave(): void {
 	text-align: left;
 }
 
+.preset-card-expanded {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+	width: 100%;
+	min-width: 0;
+}
+
+.preset-card-compact {
+	display: none;
+}
+
 .preset-card-top {
 	display: flex;
 	align-items: center;
@@ -257,5 +290,34 @@ function handleSave(): void {
 .save-theme-input {
 	flex: 1 1 200px;
 	min-width: 0;
+}
+
+@media (max-width: 640px) {
+	.presets-grid {
+		grid-template-columns: 1fr;
+		gap: var(--space-xs);
+	}
+
+	.preset-card {
+		padding: var(--space-xs) var(--space-sm);
+	}
+
+	.preset-card-expanded {
+		display: none;
+	}
+
+	.preset-card-compact {
+		display: flex;
+	}
+
+	.saved-preset-wrap {
+		align-items: center;
+		gap: var(--space-xs);
+	}
+
+	.delete-saved-btn {
+		position: static;
+		flex-shrink: 0;
+	}
 }
 </style>

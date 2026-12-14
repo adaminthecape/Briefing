@@ -6,7 +6,7 @@ import {
 	type ThemeColors,
 } from '@core/config/theme.js';
 import AppIcon from '@/components/common/AppIcon.vue';
-import UiBadge from '@/components/ui/UiBadge.vue';
+import ThemeOptionRow from '@/components/theme/ThemeOptionRow.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import { ensureSettingsLoaded } from '@/state/settingsState.js';
 import { useThemeState } from '@/state/themeState.js';
@@ -217,48 +217,13 @@ onUnmounted(() => {
 				class="theme-option-btn"
 				@click="selectOption(option)"
 			>
-				<span class="theme-option-row">
-					<span class="theme-swatch-bar" aria-hidden="true">
-						<span
-							class="theme-swatch-chip"
-							:style="{ backgroundColor: option.colors.background }"
-						/>
-						<span
-							class="theme-swatch-chip"
-							:style="{ backgroundColor: option.colors.surface }"
-						/>
-						<span
-							class="theme-swatch-chip"
-							:style="{ backgroundColor: option.colors.accent }"
-						/>
-						<span
-							class="theme-swatch-chip"
-							:style="{ backgroundColor: option.colors.heading }"
-						/>
-					</span>
-
-					<span class="theme-option-text">
-						<span class="theme-option-name">{{ option.label }}</span>
-					</span>
-
-					<UiBadge
-						v-if="option.id === activePresetName && hasOverrides"
-						variant="accent"
-						class="theme-option-badge"
-					>
-						Custom
-					</UiBadge>
-					<UiBadge v-else class="theme-option-badge">
-						{{ option.badge }}
-					</UiBadge>
-
-					<AppIcon
-						v-if="option.id === activePresetName"
-						name="check"
-						class="theme-option-check"
-						aria-hidden="true"
-					/>
-				</span>
+				<ThemeOptionRow
+					:label="option.label"
+					:colors="option.colors"
+					:badge="option.id === activePresetName && hasOverrides ? 'Custom' : option.badge"
+					:badge-variant="option.id === activePresetName && hasOverrides ? 'accent' : 'default'"
+					:selected="option.id === activePresetName"
+				/>
 			</UiButton>
 
 			<template v-if="savedOptions.length > 0">
@@ -276,32 +241,11 @@ onUnmounted(() => {
 					class="theme-option-btn"
 					@click="selectOption(option)"
 				>
-					<span class="theme-option-row">
-						<span class="theme-swatch-bar" aria-hidden="true">
-							<span
-								class="theme-swatch-chip"
-								:style="{ backgroundColor: option.colors.background }"
-							/>
-							<span
-								class="theme-swatch-chip"
-								:style="{ backgroundColor: option.colors.surface }"
-							/>
-							<span
-								class="theme-swatch-chip"
-								:style="{ backgroundColor: option.colors.accent }"
-							/>
-							<span
-								class="theme-swatch-chip"
-								:style="{ backgroundColor: option.colors.heading }"
-							/>
-						</span>
-
-						<span class="theme-option-text">
-							<span class="theme-option-name">{{ option.label }}</span>
-						</span>
-
-						<UiBadge class="theme-option-badge">{{ option.badge }}</UiBadge>
-					</span>
+					<ThemeOptionRow
+						:label="option.label"
+						:colors="option.colors"
+						:badge="option.badge"
+					/>
 				</UiButton>
 			</template>
 		</div>
@@ -411,53 +355,5 @@ onUnmounted(() => {
 
 .theme-option-btn {
 	width: 100%;
-}
-
-.theme-option-row {
-	display: flex;
-	align-items: center;
-	gap: var(--space-sm);
-	width: 100%;
-	min-width: 0;
-}
-
-.theme-swatch-bar {
-	display: inline-flex;
-	align-items: center;
-	border-radius: var(--radius-sm);
-	overflow: hidden;
-	border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
-	flex-shrink: 0;
-}
-
-.theme-swatch-chip {
-	width: 0.65rem;
-	height: 1rem;
-}
-
-.theme-option-text {
-	flex: 1;
-	min-width: 0;
-	text-align: left;
-}
-
-.theme-option-name {
-	display: block;
-	font-weight: 500;
-	color: var(--text-h);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-}
-
-.theme-option-badge {
-	flex-shrink: 0;
-	text-transform: capitalize;
-}
-
-.theme-option-check {
-	color: var(--accent);
-	font-size: 0.8rem;
-	flex-shrink: 0;
 }
 </style>
