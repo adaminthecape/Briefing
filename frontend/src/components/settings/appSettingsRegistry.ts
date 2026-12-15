@@ -38,9 +38,28 @@ export const APP_SETTINGS_CATEGORIES: readonly CategorizedNavItem[] = [
 	{
 		id: 'advanced',
 		label: 'Advanced',
-		description: 'Experimental tools, diagnostics, and settings.json inspection.',
+		description: 'Experimental tools, diagnostics, data reset, and settings.json inspection.',
 		icon: 'ai',
-		keywords: ['advanced', 'experimental', 'voice', 'tts', 'kokoro', 'test', 'diagnostics', 'settings.json', 'config', 'raw', 'json'],
+		keywords: [
+			'advanced',
+			'experimental',
+			'voice',
+			'tts',
+			'kokoro',
+			'test',
+			'diagnostics',
+			'settings.json',
+			'config',
+			'raw',
+			'json',
+			'clear',
+			'reset',
+			'delete',
+			'data',
+			'cache',
+			'storage',
+			'privacy',
+		],
 	},
 ];
 
@@ -129,6 +148,14 @@ export const APP_SETTINGS_SEARCH_ITEMS: readonly CategorizedSearchItem[] = [
 		label: 'Settings File (settings.json)',
 		description: 'Inspect the raw application configuration JSON.',
 		keywords: ['json', 'config', 'settings.json', 'raw'],
+	},
+	{
+		id: 'advanced-clear-data',
+		categoryId: 'advanced',
+		label: 'Clear All Data',
+		description:
+			'Delete all saved briefings, settings, preferences, and cached models on this device to start fresh.',
+		keywords: ['clear', 'reset', 'delete', 'wipe', 'data', 'storage', 'cache', 'privacy', 'demo'],
 	},
 ];
 

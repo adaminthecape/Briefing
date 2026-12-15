@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import type { ThemeColorKey } from '@core/config/theme.js';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
+import { clearAllLocalData } from '@/services/localDataReset.js';
 import { isTauriRuntime } from '@/services/platform.js';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCategorizedNav from '@/components/ui/UiCategorizedNav.vue';
@@ -105,6 +106,21 @@ const {
 
 const hasThemeOverrides = computed(() => Object.keys(colorOverrides.value).length > 0);
 const isTauri = isTauriRuntime();
+const clearingAllData = ref(false);
+const clearDataError = ref<string | null>(null);
+
+async function handleClearAllData(): Promise<void> {
+	if (clearingAllData.value) return;
+	clearDataError.value = null;
+	clearingAllData.value = true;
+	try {
+		await clearAllLocalData({ reloadAfter: true });
+	} catch (err) {
+		clearingAllData.value = false;
+		clearDataError.value =
+			err instanceof Error ? err.message : 'Failed to clear local data. Please try again.';
+	}
+}
 
 const settingsCategories = computed(() =>
 	getAppSettingsCategories({ enabledCategories: props.enabledCategories }),
@@ -294,7 +310,10 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 				v-else-if="activeCategory === 'advanced'"
 				:settings="state.settings"
 				:is-tauri="isTauri"
+				:clearing-data="clearingAllData"
+				:clear-data-error="clearDataError"
 				@open-voice-test="navigateTo('voice-test')"
+				@clear-all-data="handleClearAllData"
 			/>
 
 			<slot name="extra-sections" :active-category="activeCategory" />
