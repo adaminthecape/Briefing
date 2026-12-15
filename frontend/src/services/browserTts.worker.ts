@@ -80,12 +80,30 @@ async function ensureModelLoaded(
 
 			if (engine === 'kokoro') {
 				const { KokoroTTS }: KokoroModule = await import('kokoro-js');
-				const dtype = device === 'webgpu' ? 'fp32' : 'q8';
-				const tts = await KokoroTTS.from_pretrained(modelId, {
-					dtype,
-					device,
-					progress_callback: onProg,
-				});
+				let tts: Awaited<ReturnType<typeof KokoroTTS.from_pretrained>>;
+				if (device === 'webgpu') {
+					try {
+						tts = await KokoroTTS.from_pretrained(modelId, {
+							dtype: 'fp32',
+							device: 'webgpu',
+							progress_callback: onProg,
+						});
+					} catch {
+						// Fall back to quantized WASM if WebGPU initialization fails
+						onProg({ status: 'fallback', file: 'Switching to WASM (q8)…' });
+						tts = await KokoroTTS.from_pretrained(modelId, {
+							dtype: 'q8',
+							device: 'wasm',
+							progress_callback: onProg,
+						});
+					}
+				} else {
+					tts = await KokoroTTS.from_pretrained(modelId, {
+						dtype: 'q8',
+						device: 'wasm',
+						progress_callback: onProg,
+					});
+				}
 				const runner: TextToAudioRunner = async (text, options) => {
 					const voice = (options?.voice || 'af_heart') as keyof typeof tts.voices;
 					const speed = options?.speed ?? 1;
@@ -139,6 +157,13 @@ self.addEventListener('message', async (event: MessageEvent<WorkerRequest>) => {
 			self.postMessage(res);
 			return;
 		}
+
+		const synthProgress: WorkerResponse = {
+			id: req.id,
+			type: 'progress',
+			progress: { status: 'synthesizing' },
+		};
+		self.postMessage(synthProgress);
 
 		const start = performance.now();
 		const result = await runner(req.text, req.options);

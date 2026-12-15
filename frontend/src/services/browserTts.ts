@@ -93,10 +93,24 @@ export interface TtsLoadProgress {
 	progress?: number;
 }
 
+export const DEFAULT_TTS_LOAD_STALL_TIMEOUT_MS = 45_000;
+export const DEFAULT_TTS_SYNTHESIS_TIMEOUT_MS = 25_000;
+
+export class BrowserTtsTimeoutError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'BrowserTtsTimeoutError';
+	}
+}
+
 export interface BrowserTtsSynthesisOptions {
 	voice?: string;
 	speed?: number;
 	engine?: BrowserTtsEngine;
+	/** Max ms allowed for synthesis once the model is loaded (0 disables). */
+	synthesisTimeoutMs?: number;
+	/** Max ms allowed without progress while downloading/initializing the model (0 disables). */
+	loadStallTimeoutMs?: number;
 }
 
 export interface BrowserTtsSynthesisResult {
@@ -123,11 +137,70 @@ interface PendingRequest {
 	resolve: (value: WorkerResponse) => void;
 	reject: (err: Error) => void;
 	onProgress?: (progress: TtsLoadProgress) => void;
+	timer: ReturnType<typeof setTimeout> | null;
+	loadStallTimeoutMs: number;
+	synthesisTimeoutMs: number;
+	phase: 'loading' | 'synthesizing';
 }
 
 let workerInstance: Worker | null = null;
 let nextRequestId = 1;
 const pendingRequests = new Map<number, PendingRequest>();
+
+function clearPendingTimer(pending: PendingRequest): void {
+	if (pending.timer !== null) {
+		clearTimeout(pending.timer);
+		pending.timer = null;
+	}
+}
+
+function rejectAllPending(err: Error): void {
+	for (const pending of pendingRequests.values()) {
+		clearPendingTimer(pending);
+		pending.reject(err);
+	}
+	pendingRequests.clear();
+}
+
+/**
+ * Terminates the active TTS Web Worker immediately, freeing CPU/GPU/RAM and
+ * rejecting any in-flight synthesis or model load requests.
+ */
+export function terminateBrowserTtsWorker(reason = 'TTS worker terminated.'): void {
+	if (workerInstance) {
+		try {
+			workerInstance.terminate();
+		} catch {
+			// Ignore worker termination errors
+		}
+		workerInstance = null;
+	}
+	if (pendingRequests.size > 0) {
+		rejectAllPending(new Error(reason));
+	}
+}
+
+function armRequestTimeout(id: number, pending: PendingRequest, timeoutMs: number, message: string): void {
+	clearPendingTimer(pending);
+	if (timeoutMs <= 0) {
+		return;
+	}
+	pending.timer = setTimeout(() => {
+		if (!pendingRequests.has(id)) {
+			return;
+		}
+		const err = new BrowserTtsTimeoutError(message);
+		if (workerInstance) {
+			try {
+				workerInstance.terminate();
+			} catch {
+				// Ignore worker termination errors
+			}
+			workerInstance = null;
+		}
+		rejectAllPending(err);
+	}, timeoutMs);
+}
 
 function getTtsWorker(): Worker {
 	if (typeof Worker === 'undefined') {
@@ -144,9 +217,26 @@ function getTtsWorker(): Worker {
 				return;
 			}
 			if (msg.type === 'progress') {
+				if (msg.progress.status === 'synthesizing') {
+					pending.phase = 'synthesizing';
+					armRequestTimeout(
+						msg.id,
+						pending,
+						pending.synthesisTimeoutMs,
+						'Neural voice synthesis timed out on this device.',
+					);
+				} else if (pending.phase === 'loading') {
+					armRequestTimeout(
+						msg.id,
+						pending,
+						pending.loadStallTimeoutMs,
+						'Neural voice model loading stalled.',
+					);
+				}
 				pending.onProgress?.(msg.progress);
 				return;
 			}
+			clearPendingTimer(pending);
 			pendingRequests.delete(msg.id);
 			if (msg.type === 'error') {
 				pending.reject(new Error(msg.message));
@@ -154,14 +244,23 @@ function getTtsWorker(): Worker {
 			}
 			pending.resolve(msg);
 		});
-		workerInstance.addEventListener('error', (event) => {
-			const err = new Error(event.message || 'TTS worker crashed.');
-			for (const pending of pendingRequests.values()) {
-				pending.reject(err);
+		const handleWorkerFailure = (message: string) => {
+			const err = new Error(message);
+			if (workerInstance) {
+				try {
+					workerInstance.terminate();
+				} catch {
+					// Ignore worker termination errors
+				}
+				workerInstance = null;
 			}
-			pendingRequests.clear();
-			workerInstance?.terminate();
-			workerInstance = null;
+			rejectAllPending(err);
+		};
+		workerInstance.addEventListener('error', (event) => {
+			handleWorkerFailure(event.message || 'TTS worker crashed.');
+		});
+		workerInstance.addEventListener('messageerror', () => {
+			handleWorkerFailure('TTS worker returned an unreadable message.');
 		});
 	}
 	return workerInstance;
@@ -170,11 +269,29 @@ function getTtsWorker(): Worker {
 function sendWorkerRequest(
 	payload: Record<string, unknown>,
 	onProgress?: (progress: TtsLoadProgress) => void,
+	timeouts?: { loadStallTimeoutMs?: number; synthesisTimeoutMs?: number },
 ): Promise<WorkerResponse> {
 	const worker = getTtsWorker();
 	const id = nextRequestId++;
+	const loadStallTimeoutMs = timeouts?.loadStallTimeoutMs ?? DEFAULT_TTS_LOAD_STALL_TIMEOUT_MS;
+	const synthesisTimeoutMs = timeouts?.synthesisTimeoutMs ?? DEFAULT_TTS_SYNTHESIS_TIMEOUT_MS;
 	return new Promise<WorkerResponse>((resolve, reject) => {
-		pendingRequests.set(id, { resolve, reject, onProgress });
+		const pending: PendingRequest = {
+			resolve,
+			reject,
+			onProgress,
+			timer: null,
+			loadStallTimeoutMs,
+			synthesisTimeoutMs,
+			phase: 'loading',
+		};
+		pendingRequests.set(id, pending);
+		armRequestTimeout(
+			id,
+			pending,
+			loadStallTimeoutMs,
+			'Neural voice model loading stalled.',
+		);
 		worker.postMessage({ id, ...payload });
 	});
 }
@@ -285,6 +402,10 @@ export async function synthesizeBrowserSpeech(
 			options,
 		},
 		onProgress,
+		{
+			loadStallTimeoutMs: options?.loadStallTimeoutMs,
+			synthesisTimeoutMs: options?.synthesisTimeoutMs,
+		},
 	);
 	if (res.type !== 'synthesized') {
 		throw new Error('Unexpected worker response while synthesizing speech.');

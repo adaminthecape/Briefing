@@ -14,6 +14,7 @@ import { isKeylessLlmBackend } from '../../../src/core/llm/backend.js';
 import type { ChatMessage } from '../../../src/core/llm/openai.js';
 import {
 	BriefingTtsPlayer,
+	splitTextIntoSpeechChunks,
 	type PlaybackStatus,
 	type SpeechSegment,
 } from '../services/briefingPlayer.js';
@@ -71,6 +72,9 @@ const player = new BriefingTtsPlayer({
 	onError: (message) => {
 		ttsError.value = message;
 	},
+	onVoiceFallback: (voiceId) => {
+		setGlobalSelectedVoice(voiceId);
+	},
 	onFinish: () => {
 		activeSectionIndex.value = 0;
 	},
@@ -88,26 +92,24 @@ export function isHttpUrl(input: string): boolean {
 function buildSegmentsForRecord(record: BriefingRecord, mode: BriefingMode): SpeechSegment[] {
 	if (mode === 'briefing') {
 		if (record.summary.spokenScript.trim()) {
-			const parts = record.summary.spokenScript
-				.split(/(?<=[.!?])\s+/)
-				.reduce<string[]>((acc, sentence) => {
-					const last = acc[acc.length - 1];
-					if (last && last.length + sentence.length < 280) {
-						acc[acc.length - 1] = `${last} ${sentence}`;
-					} else {
-						acc.push(sentence);
-					}
-					return acc;
-				}, []);
-			return parts.map((text, idx) => ({ index: idx, text }));
+			const parts = splitTextIntoSpeechChunks(record.summary.spokenScript, 240);
+			return parts.map((text) => ({ index: 0, text }));
 		}
-		return [{ index: 0, text: `${record.summary.headline}. ${record.summary.summary}` }];
+		return splitTextIntoSpeechChunks(
+			`${record.summary.headline}. ${record.summary.summary}`,
+			240,
+		).map((text) => ({ index: 0, text }));
 	}
 
-	return record.sections.map((section) => ({
-		index: section.index,
-		text: section.heading ? `${section.heading}. ${section.text}` : section.text,
-	}));
+	const segments: SpeechSegment[] = [];
+	for (const section of record.sections) {
+		const fullText = section.heading ? `${section.heading}. ${section.text}` : section.text;
+		const chunks = splitTextIntoSpeechChunks(fullText, 240);
+		for (const chunk of chunks) {
+			segments.push({ index: section.index, text: chunk });
+		}
+	}
+	return segments;
 }
 
 function syncPlayerQueue(): void {
@@ -389,7 +391,7 @@ export async function togglePlayPause(): Promise<void> {
 		return;
 	}
 	syncPlayerQueue();
-	await player.playFrom(activeSectionIndex.value);
+	await player.playFromSection(activeSectionIndex.value);
 }
 
 export async function jumpToSection(sectionIndex: number): Promise<void> {
@@ -399,7 +401,7 @@ export async function jumpToSection(sectionIndex: number): Promise<void> {
 		syncPlayerQueue();
 	}
 	activeSectionIndex.value = sectionIndex;
-	await player.playFrom(sectionIndex);
+	await player.playFromSection(sectionIndex);
 }
 
 export async function nextSection(): Promise<void> {

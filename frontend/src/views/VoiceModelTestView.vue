@@ -20,7 +20,7 @@ import {
 	synthesizeBrowserSpeech,
 	type BrowserTtsDevice,
 } from '@/services/browserTts.js';
-import { hasWebGpuSupport } from '@/services/platform.js';
+import { hasWebGpuSupport, isMobileDevice } from '@/services/platform.js';
 import { isTtsSupported, speakText, stopSpeaking } from '@/services/tts.js';
 import { useVoiceState } from '@/state/voiceState.js';
 
@@ -30,7 +30,7 @@ const CUSTOM_MODEL_VALUE = '__custom__';
 
 const selectedPresetId = ref(BROWSER_TTS_PRESETS[0].id);
 const customModelId = ref('');
-const device = ref<BrowserTtsDevice>(hasWebGpuSupport() ? 'webgpu' : 'wasm');
+const device = ref<BrowserTtsDevice>(!isMobileDevice() && hasWebGpuSupport() ? 'webgpu' : 'wasm');
 const kokoroVoice = ref(
 	KOKORO_VOICES.some((v) => v.id === selectedVoice.value)
 		? selectedVoice.value

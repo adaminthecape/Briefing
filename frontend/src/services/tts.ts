@@ -1,5 +1,10 @@
-import { KOKORO_MODEL_ID, KOKORO_VOICES, synthesizeBrowserSpeech } from './browserTts.js';
-import { hasWebGpuSupport } from './platform.js';
+import {
+	KOKORO_MODEL_ID,
+	KOKORO_VOICES,
+	synthesizeBrowserSpeech,
+	terminateBrowserTtsWorker,
+} from './browserTts.js';
+import { resolvePreferredTtsDevice } from './platform.js';
 
 export interface SpeakOptions {
 	rate?: number;
@@ -9,12 +14,53 @@ export interface SpeakOptions {
 }
 
 const WEBSPEECH_VOICE_ID = 'webspeech';
+// Minimal valid 1-sample silent WAV used to unlock HTMLAudioElement inside a user gesture on mobile
+const SILENT_WAV_DATA_URI =
+	'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
 let currentGeneration = 0;
 let speakingNow = false;
+let kokoroSynthesisInFlight = false;
+let sharedAudio: HTMLAudioElement | null = null;
 let activeAudio: HTMLAudioElement | null = null;
 let activeAudioUrl: string | null = null;
 let resolveActiveAudio: (() => void) | null = null;
+
+/**
+ * Primes a reusable HTMLAudioElement synchronously inside a user gesture so
+ * mobile browsers (iOS Safari, Android Chrome/Firefox) allow playback after
+ * asynchronous neural TTS synthesis completes.
+ */
+export function unlockAudioElement(existing?: HTMLAudioElement | null): HTMLAudioElement | null {
+	if (typeof Audio === 'undefined') {
+		return null;
+	}
+	const audio = existing ?? new Audio();
+	audio.setAttribute('playsinline', '');
+	const wasMuted = audio.muted;
+	try {
+		audio.muted = true;
+		audio.src = SILENT_WAV_DATA_URI;
+		const playPromise = audio.play();
+		if (playPromise && typeof playPromise.then === 'function') {
+			void playPromise
+				.then(() => {
+					audio.pause();
+					audio.currentTime = 0;
+					audio.muted = wasMuted;
+				})
+				.catch(() => {
+					audio.muted = wasMuted;
+				});
+		} else {
+			audio.pause();
+			audio.muted = wasMuted;
+		}
+	} catch {
+		audio.muted = wasMuted;
+	}
+	return audio;
+}
 
 function isKokoroSupported(): boolean {
 	return typeof Worker !== 'undefined' && typeof Audio !== 'undefined';
@@ -65,6 +111,10 @@ export function isSpeaking(): boolean {
 export function stopSpeaking(): void {
 	currentGeneration += 1;
 	speakingNow = false;
+	if (kokoroSynthesisInFlight) {
+		kokoroSynthesisInFlight = false;
+		terminateBrowserTtsWorker('Speech playback stopped.');
+	}
 	cleanupActiveAudio();
 	if (isTtsSupported()) {
 		try {
@@ -165,8 +215,12 @@ export async function speakWithVoice(
 	speakingNow = true;
 	options.onStart?.();
 
+	// Unlock audio synchronously within the user gesture before async synthesis
+	sharedAudio = unlockAudioElement(sharedAudio);
+
 	try {
-		const device = hasWebGpuSupport() ? 'webgpu' : 'wasm';
+		const device = await resolvePreferredTtsDevice();
+		kokoroSynthesisInFlight = true;
 		const result = await synthesizeBrowserSpeech(
 			KOKORO_MODEL_ID,
 			device,
@@ -178,6 +232,7 @@ export async function speakWithVoice(
 				speed: options.rate,
 			},
 		);
+		kokoroSynthesisInFlight = false;
 
 		if (gen !== currentGeneration) {
 			URL.revokeObjectURL(result.audioUrl);
@@ -185,7 +240,9 @@ export async function speakWithVoice(
 		}
 
 		await new Promise<void>((resolve) => {
-			const audio = new Audio(result.audioUrl);
+			const audio = sharedAudio ?? new Audio();
+			audio.muted = false;
+			audio.src = result.audioUrl;
 			if (options.rate !== undefined) {
 				audio.playbackRate = Math.min(2, Math.max(0.5, options.rate));
 			}
@@ -217,6 +274,7 @@ export async function speakWithVoice(
 			void audio.play().catch(finish);
 		});
 	} catch {
+		kokoroSynthesisInFlight = false;
 		if (gen === currentGeneration) {
 			speakingNow = false;
 			options.onEnd?.();

@@ -3,6 +3,7 @@ import { AppVoiceSettings } from '../../../src/core/config/app-config.js';
 import { isVoiceName } from '../../../src/core/speech/voices.js';
 import { getAppService } from '../services/tauriApp.js';
 import { KOKORO_VOICES } from '../services/browserTts.js';
+import { isConstrainedDevice, shouldDefaultToKokoro } from '../services/platform.js';
 import { isTtsSupported as isWebSpeechSupported } from '../services/tts.js';
 
 export const VOICE_STORAGE_KEY = 'briefing_tts_voice';
@@ -23,6 +24,12 @@ function isValidVoiceId(voiceId: string): boolean {
 }
 
 function getDefaultVoiceId(): string {
+	if (isKokoroSupported() && shouldDefaultToKokoro()) {
+		return KOKORO_VOICES[0].id;
+	}
+	if (isWebSpeechSupported()) {
+		return WEBSPEECH_VOICE_ID;
+	}
 	return isKokoroSupported() ? KOKORO_VOICES[0].id : WEBSPEECH_VOICE_ID;
 }
 
@@ -41,19 +48,23 @@ const selectedVoice = ref<string>(readStoredVoice());
 let configInitPromise: Promise<void> | null = null;
 
 const voiceOptions = computed<readonly VoicePickerOption[]>(() => {
-	const options: VoicePickerOption[] = KOKORO_VOICES.map((voice) => ({
+	const constrained = isConstrainedDevice();
+	const kokoroOptions: VoicePickerOption[] = KOKORO_VOICES.map((voice) => ({
 		id: voice.id,
-		label: voice.label,
+		label: constrained ? `${voice.label} (Desktop recommended)` : voice.label,
 		group: 'Kokoro Neural',
 	}));
-	if (isWebSpeechSupported()) {
-		options.push({
-			id: WEBSPEECH_VOICE_ID,
-			label: 'Browser Web Speech (Fallback)',
-			group: 'Browser',
-		});
+	const webSpeechOption: VoicePickerOption | null = isWebSpeechSupported()
+		? {
+				id: WEBSPEECH_VOICE_ID,
+				label: constrained ? 'System Voice (Recommended)' : 'Browser Web Speech (Fallback)',
+				group: 'Browser',
+			}
+		: null;
+	if (constrained && webSpeechOption) {
+		return [webSpeechOption, ...kokoroOptions];
 	}
-	return options;
+	return webSpeechOption ? [...kokoroOptions, webSpeechOption] : kokoroOptions;
 });
 
 const selectedVoiceLabel = computed(() => {
@@ -66,6 +77,10 @@ const selectedVoiceLabel = computed(() => {
  */
 export async function initVoiceFromConfig(): Promise<void> {
 	if (typeof localStorage !== 'undefined' && localStorage.getItem(VOICE_STORAGE_KEY)) {
+		return;
+	}
+	// Do not override the mobile/constrained Web Speech default with a desktop Kokoro config default
+	if (!shouldDefaultToKokoro()) {
 		return;
 	}
 	if (!configInitPromise) {

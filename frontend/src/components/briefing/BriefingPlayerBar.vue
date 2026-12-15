@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { WEBSPEECH_VOICE_ID, type PlaybackStatus } from '@/services/briefingPlayer.js';
 import { KOKORO_VOICES } from '@/services/browserTts.js';
+import { isConstrainedDevice } from '@/services/platform.js';
 import { isTtsSupported as isWebSpeechSupported } from '@/services/tts.js';
 import type { BriefingMode } from '@/state/briefingState.js';
 import UiBadge from '@/components/ui/UiBadge.vue';
@@ -35,6 +36,7 @@ const emit = defineEmits<{
 
 const SPEED_OPTIONS = ['1', '1.25', '1.5', '1.75'];
 const hasWebSpeech = isWebSpeechSupported();
+const isConstrained = isConstrainedDevice();
 
 const settingsOpen = ref(false);
 const settingsMenuRef = ref<HTMLElement | null>(null);
@@ -164,10 +166,13 @@ onUnmounted(() => {
 							aria-label="Voice"
 							@update:model-value="handleVoiceChange"
 						>
-							<option v-for="voice in KOKORO_VOICES" :key="voice.id" :value="voice.id">
-								{{ voice.label }}
+							<option v-if="isConstrained && hasWebSpeech" :value="WEBSPEECH_VOICE_ID">
+								System Voice (Recommended)
 							</option>
-							<option v-if="hasWebSpeech" :value="WEBSPEECH_VOICE_ID">
+							<option v-for="voice in KOKORO_VOICES" :key="voice.id" :value="voice.id">
+								{{ isConstrained ? `${voice.label} (Desktop recommended)` : voice.label }}
+							</option>
+							<option v-if="!isConstrained && hasWebSpeech" :value="WEBSPEECH_VOICE_ID">
 								System Voice (Web Speech)
 							</option>
 						</UiSelect>
