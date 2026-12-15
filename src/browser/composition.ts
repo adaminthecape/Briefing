@@ -38,8 +38,8 @@ export interface BrowserAppOptions {
 /**
  * Ensures browser mode always has an `'in-browser'` AI integration configured, automatically
  * provisions the `'cloud-demo'` integration when enabled for the web demo, and keeps a valid
- * browser-supported integration selected (`'in-browser'` by default, or `'cloud-demo'` if the
- * user has selected it and it is enabled in this build).
+ * browser-supported integration selected (`'cloud-demo'` by default when enabled, otherwise
+ * `'in-browser'`, while preserving an explicit user selection between the two).
  */
 export async function ensureDefaultBrowserIntegration(
 	config: AppConfigStore,
@@ -71,6 +71,9 @@ export async function ensureDefaultBrowserIntegration(
 
 	const defaultModel = LOCAL_MODEL_PRESETS[0]?.id ?? 'HuggingFaceTB/SmolLM2-135M-Instruct';
 	const integrationId = existingInBrowser?.[0] ?? DEFAULT_BROWSER_INTEGRATION_ID;
+	const cloudDemoId = existingCloudDemo?.[0] ?? CLOUD_DEMO_INTEGRATION_ID;
+	const defaultIntegrationId =
+		options.cloudDemoEnabled === true ? cloudDemoId : integrationId;
 	const nextIntegrations: AppConfig['integrations'] = {
 		...(hasSaved ? current.integrations : {}),
 	};
@@ -85,7 +88,7 @@ export async function ensureDefaultBrowserIntegration(
 	}
 
 	if (needsCloudDemo) {
-		nextIntegrations[CLOUD_DEMO_INTEGRATION_ID] = {
+		nextIntegrations[cloudDemoId] = {
 			backend: 'cloud-demo',
 			base_url: '',
 			api_key_ref: '',
@@ -98,7 +101,7 @@ export async function ensureDefaultBrowserIntegration(
 		integrations: nextIntegrations,
 		selected_integration: selectedIsValidBrowserBackend
 			? current.selected_integration
-			: integrationId,
+			: defaultIntegrationId,
 	};
 	await config.save(nextConfig);
 	return nextConfig;

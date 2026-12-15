@@ -189,12 +189,11 @@ describe('BrowserCloudDemoLlmClient', () => {
 });
 
 describe('ensureDefaultBrowserIntegration with cloud-demo', () => {
-	it('auto-provisions both in-browser and cloud-demo on fresh web demo while keeping in-browser selected', async () => {
+	it('auto-provisions both in-browser and cloud-demo on fresh web demo and selects cloud-demo by default', async () => {
 		const config = new AppConfigStore(new MemorySettingsStore(null), new EmptyCredentialStore());
 
 		const result = await ensureDefaultBrowserIntegration(config, {
 			cloudDemoEnabled: true,
-			cloudDemoDefaultModel: '@cf/meta/llama-3.1-8b-instruct-fast',
 		});
 
 		expect(result.integrations['in-browser']?.backend).toBe('in-browser');
@@ -204,6 +203,33 @@ describe('ensureDefaultBrowserIntegration with cloud-demo', () => {
 			api_key_ref: '',
 			model: '@cf/meta/llama-3.1-8b-instruct-fast',
 		});
+		expect(result.selected_integration).toBe('cloud-demo');
+	});
+
+	it('preserves explicit in-browser selection when cloudDemoEnabled is true', async () => {
+		const saved: AppConfig = {
+			integrations: {
+				'in-browser': {
+					backend: 'in-browser',
+					base_url: '',
+					api_key_ref: '',
+					model: 'HuggingFaceTB/SmolLM2-135M-Instruct',
+				},
+				'cloud-demo': {
+					backend: 'cloud-demo',
+					base_url: '',
+					api_key_ref: '',
+					model: '@cf/meta/llama-3.1-8b-instruct-fast',
+				},
+			},
+			selected_integration: 'in-browser',
+		};
+		const config = new AppConfigStore(
+			new MemorySettingsStore(saved as unknown as Record<string, unknown>),
+			new EmptyCredentialStore(),
+		);
+
+		const result = await ensureDefaultBrowserIntegration(config, { cloudDemoEnabled: true });
 		expect(result.selected_integration).toBe('in-browser');
 	});
 
