@@ -5,7 +5,7 @@ import { openWhisperModelsFolder } from '@/services/platform.js';
 import { getAppService } from '@/services/tauriApp.js';
 import { startAudioRecording, type AudioRecording } from '@/services/audioRecorder.js';
 import {
-	isAndroidPlatform,
+	isNativeAndroidSttAvailable,
 	startNativeAndroidStt,
 	type NativeSttSession,
 } from '@/services/nativeStt.js';
@@ -47,7 +47,7 @@ export function useSttState() {
 			const service = await getAppService();
 			const [config, models] = await Promise.all([
 				service.getAppConfig(),
-				isAndroidPlatform() ? Promise.resolve([]) : service.listSttModels(),
+				isNativeAndroidSttAvailable() ? Promise.resolve([]) : service.listSttModels(),
 			]);
 			state.speechEnabled = config.speech_enabled ?? true;
 			state.selectedModel = AppVoiceSettings.sttModelOf(config) ?? '';
@@ -85,7 +85,7 @@ export function useSttState() {
 		if (state.phase !== 'idle') return;
 		state.error = null;
 		try {
-			if (isAndroidPlatform()) {
+			if (isNativeAndroidSttAvailable()) {
 				activeNativeStt = await startNativeAndroidStt();
 			} else {
 				activeRecording = await startAudioRecording();
